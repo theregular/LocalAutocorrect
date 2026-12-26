@@ -84,7 +84,19 @@ enum FocusedTextContext {
             enableManualAccessibilityIfNeeded(for: pid)
         }
 
-        guard let element = focusedElement() else { return nil }
+        guard var element = focusedElement() else { return nil }
+
+        var role = stringAttribute(kAXRoleAttribute, from: element)
+        var value = stringAttribute(kAXValueAttribute, from: element)
+        // Chromium/Electron can report AXWebArea or AXGroup as focused right after
+        // an app switch, before the tree descends into the real AXTextArea.
+        if value == nil, role == "AXWebArea" || role == "AXGroup" {
+            if let nested = copyFocusedElement(from: element) {
+                element = nested
+                role = stringAttribute(kAXRoleAttribute, from: element)
+                value = stringAttribute(kAXValueAttribute, from: element)
+            }
+        }
 
         var pid: pid_t = 0
         let bundleIdentifier: String?
@@ -96,9 +108,9 @@ enum FocusedTextContext {
 
         return FocusSnapshot(
             bundleIdentifier: bundleIdentifier,
-            role: stringAttribute(kAXRoleAttribute, from: element),
+            role: role,
             subrole: stringAttribute(kAXSubroleAttribute, from: element),
-            value: stringAttribute(kAXValueAttribute, from: element),
+            value: value,
             caretUTF16: caretLocation(of: element)
         )
     }
@@ -115,10 +127,21 @@ enum FocusedTextContext {
     }
 
     private static func focusedElement() -> AXUIElement? {
-        let system = AXUIElementCreateSystemWide()
+        if let element = copyFocusedElement(from: AXUIElementCreateSystemWide()) {
+            return element
+        }
+        // System-wide focus can fail immediately after an app switch. Fall back
+        // to the frontmost application's focused element.
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier, pid > 0 else {
+            return nil
+        }
+        return copyFocusedElement(from: AXUIElementCreateApplication(pid))
+    }
+
+    private static func copyFocusedElement(from element: AXUIElement) -> AXUIElement? {
         var focusedObject: AnyObject?
         let focusedStatus = AXUIElementCopyAttributeValue(
-            system,
+            element,
             kAXFocusedUIElementAttribute as CFString,
             &focusedObject
         )

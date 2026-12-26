@@ -68,7 +68,7 @@ final class EventTapController {
 
         NSWorkspace.shared.notificationCenter.addObserver(
             self,
-            selector: #selector(frontmostAppDidChange),
+            selector: #selector(frontmostAppDidChange(_:)),
             name: NSWorkspace.didActivateApplicationNotification,
             object: nil
         )
@@ -114,7 +114,9 @@ final class EventTapController {
         }
 
         if shouldBypass() {
-            needsFocusSync = false
+            // Keep a pending sync so the first character after leaving a bypassed
+            // app or field re-reads Accessibility instead of guessing sentence start.
+            needsFocusSync = true
             pendingPastePrefix = nil
             engine.reset(expectingSentenceStart: false)
             return Unmanaged.passUnretained(event)
@@ -172,8 +174,10 @@ final class EventTapController {
         CGEvent.tapEnable(tap: tap, enable: true)
     }
 
-    @objc private func frontmostAppDidChange() {
-        if let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier {
+    @objc private func frontmostAppDidChange(_ notification: Notification) {
+        let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            ?? NSWorkspace.shared.frontmostApplication
+        if let pid = app?.processIdentifier {
             FocusedTextContext.enableManualAccessibilityIfNeeded(for: pid)
         }
         pendingPastePrefix = nil

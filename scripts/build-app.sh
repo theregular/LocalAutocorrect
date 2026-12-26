@@ -29,7 +29,7 @@ cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
 SIGN_IDENTITY="${CODESIGN_IDENTITY:-}"
 if [[ -z "$SIGN_IDENTITY" ]]; then
   if command -v security >/dev/null 2>&1 \
-    && security find-identity -v -p codesigning 2>/dev/null | grep -F -q "LocalAutocorrect Dev"; then
+    && security find-identity -p codesigning 2>/dev/null | grep -F -q "LocalAutocorrect Dev"; then
     SIGN_IDENTITY="LocalAutocorrect Dev"
   else
     SIGN_IDENTITY="-"
