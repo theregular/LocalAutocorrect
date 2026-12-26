@@ -24,9 +24,21 @@ mkdir -p "$MACOS_DIR"
 cp "$BUILD_DIR/$APP_NAME" "$MACOS_DIR/$APP_NAME"
 cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
 
-# Ad-hoc sign so Accessibility permission can stick to this bundle on a local Mac.
+# Prefer a stable identity so Accessibility permission survives rebuilds.
+# Order: CODESIGN_IDENTITY, a local "LocalAutocorrect Dev" cert, then ad-hoc "-".
+SIGN_IDENTITY="${CODESIGN_IDENTITY:-}"
+if [[ -z "$SIGN_IDENTITY" ]]; then
+  if command -v security >/dev/null 2>&1 \
+    && security find-identity -v -p codesigning 2>/dev/null | grep -F -q "LocalAutocorrect Dev"; then
+    SIGN_IDENTITY="LocalAutocorrect Dev"
+  else
+    SIGN_IDENTITY="-"
+  fi
+fi
+
 if command -v codesign >/dev/null 2>&1; then
-  codesign --force --deep --sign - "$APP_DIR"
+  echo "Signing with identity: ${SIGN_IDENTITY}"
+  codesign --force --deep --sign "$SIGN_IDENTITY" "$APP_DIR"
 fi
 
 echo

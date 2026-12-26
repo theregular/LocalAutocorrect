@@ -47,7 +47,7 @@ The event tap cannot see keystrokes until Accessibility is granted.
 1. Launch `LocalAutocorrect.app`. macOS may show the Accessibility prompt.
 2. If it does not, open the menu-bar icon and choose **Open Accessibility Settings…**.
 3. Enable **LocalAutocorrect** under **System Settings → Privacy & Security → Accessibility**.
-4. If the toggle was already on from an earlier unsigned build, turn it off and on again after rebuilding. Ad-hoc signing is applied by `scripts/build-app.sh` so the permission can stick to this bundle.
+4. If the toggle was already on from an earlier unsigned build, turn it off and on again after rebuilding. `scripts/build-app.sh` signs with `CODESIGN_IDENTITY` if set, otherwise a local `LocalAutocorrect Dev` certificate when one exists, otherwise ad-hoc `-`. A stable identity keeps Accessibility permission across rebuilds.
 
 The menu shows whether permission is currently granted.
 
@@ -106,7 +106,7 @@ When `IsSecureEventInputEnabled()` is true — a password field or password mana
 
 - **Accessibility is mandatory.** Without it, `tapCreate` fails and nothing is corrected.
 - **Secure Input hides keys.** Password fields, some password managers, and `sudo` in Terminal stop delivery. The prototype pauses rather than guessing.
-- **Caret context after a click depends on Accessibility.** The prototype reads `AXFocusedUIElement`, `AXValue`, and `AXSelectedTextRange` on the first typed character after a click, arrow, or app switch, once focus has settled. If that read fails, it does not guess sentence-start. Typing `.` / `!` / `?` plus Space, or pressing Return, still starts a new sentence.
+- **Caret context after a click depends on Accessibility.** The prototype asks Chromium/Electron apps to enable `AXManualAccessibility`, then reads `AXFocusedUIElement`, `AXValue`, and `AXSelectedTextRange` on the first typed character after a click, arrow, or app switch, once focus has settled. If that read fails, it does not guess sentence-start, and a `Cmd+V` clipboard tail is used only as a fallback. Typing `.` / `!` / `?` plus Space, or pressing Return, still starts a new sentence.
 - **Some apps ignore synthetic events** or use custom text engines (games, remote desktop, certain Java/Qt views). Corrections may not land there.
 - **macOS may disable a slow tap.** The host re-enables the tap on timeout and on a short watchdog timer.
 - **Backspace counts characters, not UTF-16 units.** English corrections are fine; unusual grapheme clusters can be off by one delete.

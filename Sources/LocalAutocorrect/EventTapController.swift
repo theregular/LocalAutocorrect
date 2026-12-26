@@ -58,6 +58,10 @@ final class EventTapController {
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: port, enable: true)
 
+        if let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier {
+            FocusedTextContext.enableManualAccessibilityIfNeeded(for: pid)
+        }
+
         watchdog = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             self?.reenableIfNeeded()
         }
@@ -169,6 +173,9 @@ final class EventTapController {
     }
 
     @objc private func frontmostAppDidChange() {
+        if let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier {
+            FocusedTextContext.enableManualAccessibilityIfNeeded(for: pid)
+        }
         pendingPastePrefix = nil
         scheduleFocusSync(reason: "focus change")
     }
