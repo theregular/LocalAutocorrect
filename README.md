@@ -1,1 +1,132 @@
 # LocalAutocorrect
+
+A small, menu-bar-only macOS prototype that brings silent, as-you-type autocorrect and auto-capitalisation to apps where the native AppKit text system does not run — Chromium and Electron apps such as Chrome, Slack, ChatGPT, Claude, and Grok Bot.
+
+Everything stays on the Mac. The app uses Apple's local `NSSpellChecker` (`AppleSpell`) and a `CGEventTap`. There is no cloud service, no account, and no third-party dependency.
+
+## What it does
+
+- Tracks a rolling word and sentence buffer while you type forward.
+- Resets that buffer on caret movement: arrow keys, mouse clicks, Command/Control shortcuts, and app switches.
+- Capitalises the first letter after `. `, `! `, `? `, or a new line, while leaving abbreviations, decimals, versions, and URLs alone (`e.g.`, `i.e.`, `v1.2`, `3.14`).
+- Capitalises standalone `i` and contractions: `i` → `I`, `i'm` → `I'm`, `i've` → `I've`, `i'll` → `I'll`, `i'd` → `I'd`.
+- Fixes accidental double-initial capitals (`THis` → `This`) without touching acronyms (`API`, `HTTP`, `IAM`).
+- On Space or punctuation, asks `NSSpellChecker` for a local correction (`teh` → `the`) in the system spelling language (for example `en_GB`).
+- Skips tokens that look like code, identifiers, paths, or URLs (`camelCase`, `snake_case`, digits, slashes, dots, `@`, all-caps acronyms).
+- If you press Backspace immediately after a correction, restores what you typed. The ignore list is never updated automatically.
+- Capitalises the first word of a fresh field, after Return/Enter, and after a click when Accessibility reports the caret at the start of the field or line.
+
+## Requirements
+
+- macOS 13 or later
+- Xcode Command Line Tools (`swift`, `codesign`)
+- Accessibility permission (required for `CGEventTap`)
+
+## Build and run
+
+From the repository root on a Mac:
+
+```bash
+chmod +x scripts/build-app.sh
+./scripts/build-app.sh
+open LocalAutocorrect.app
+```
+
+`LSUIElement` is set in `Resources/Info.plist`, so the app appears only in the menu bar.
+
+To run the pure typing-intelligence tests (these also run on Linux if Swift is installed):
+
+```bash
+swift test
+```
+
+## Accessibility permission
+
+The event tap cannot see keystrokes until Accessibility is granted.
+
+1. Launch `LocalAutocorrect.app`. macOS may show the Accessibility prompt.
+2. If it does not, open the menu-bar icon and choose **Open Accessibility Settings…**.
+3. Enable **LocalAutocorrect** under **System Settings → Privacy & Security → Accessibility**.
+4. If the toggle was already on from an earlier unsigned build, turn it off and on again after rebuilding. Ad-hoc signing is applied by `scripts/build-app.sh` so the permission can stick to this bundle.
+
+The menu shows whether permission is currently granted.
+
+## Menu bar
+
+- **Enable / Pause** — master switch.
+- **Accessibility** status, plus a button that opens System Settings.
+- **Enable / Disable for [frontmost app]** — per-app exclusion for whatever is currently focused.
+- **Auto-Capitalise Sentences**, **Auto-Correct Spelling**, **Fix Double Caps**.
+- **Add Word to Ignore List…** and **Open Config File…**.
+- **Quit**.
+
+## Excluded apps
+
+By default the prototype stays out of:
+
+- Terminals and IDEs, so code is left alone: Kitty, Terminal, iTerm2, Cursor, VS Code, Xcode, and a few other common terminals.
+- Native Apple apps that already run system autocorrect: Notes, Mail, Messages, TextEdit, Safari.
+- Launchers and non-activating search panels: Spotlight, Raycast, Alfred, LaunchBar.
+- Any focused `AXSearchField` or `AXComboBox`, including search bars whose inline autocomplete consumes Backspace.
+
+Spotlight does not become the frontmost app. The prototype therefore also reads the focused Accessibility element’s process ID and bundle identifier, and checks that against the exclusion list.
+
+Chrome, Slack, ChatGPT, Claude, and similar Chromium/Electron apps are **not** excluded.
+
+The live config is stored as JSON at:
+
+```text
+~/Library/Application Support/LocalAutocorrect/config.json
+```
+
+The file is created on first launch. Edit `excludedBundleIdentifiers` or `ignoredWords` and reopen the menu (or relaunch). Bundle identifiers are matched case-insensitively. Words are added to `ignoredWords` only when you edit the file or use **Add Word to Ignore List…**.
+
+On upgrade, newly introduced default exclusions are merged into an existing `config.json` once. `appliedDefaultExclusions` records which defaults have already been offered, so a bundle ID you later remove is not added back.
+
+To print the frontmost app's identifier:
+
+```bash
+osascript -e 'id of app (path to frontmost application as text)'
+```
+
+## Architecture
+
+| Layer | Role |
+| --- | --- |
+| `Sources/TypingIntelligence` | Pure Swift engine: buffer, heuristics, capitalisation, undo. No AppKit. Unit-tested. |
+| `Sources/LocalAutocorrect` | macOS host: `CGEventTap`, `NSSpellChecker`, Secure Input, menu bar, text injection. |
+| `Tests/TypingIntelligenceTests` | Deterministic tests with a mock spell checker. |
+
+Synthetic replacement events are stamped with `eventSourceUserData = 0x4C414352` (`LACR`) so the tap never re-processes its own backspaces and characters.
+
+When `IsSecureEventInputEnabled()` is true — a password field or password manager holding Secure Input — the app pauses and clears the buffer immediately.
+
+## Known `CGEventTap` limitations
+
+- **Accessibility is mandatory.** Without it, `tapCreate` fails and nothing is corrected.
+- **Secure Input hides keys.** Password fields, some password managers, and `sudo` in Terminal stop delivery. The prototype pauses rather than guessing.
+- **Caret context after a click depends on Accessibility.** The prototype reads `AXFocusedUIElement`, `AXValue`, and `AXSelectedTextRange` when it can. If that read fails, it treats the next word as a sentence start so a fresh field still capitalises.
+- **Some apps ignore synthetic events** or use custom text engines (games, remote desktop, certain Java/Qt views). Corrections may not land there.
+- **macOS may disable a slow tap.** The host re-enables the tap on timeout and on a short watchdog timer.
+- **Backspace counts characters, not UTF-16 units.** English corrections are fine; unusual grapheme clusters can be off by one delete.
+- **Real-word grammar errors are out of scope.** `AppleSpell` corrects non-words (`teh`), not `their`/`there`.
+- **Cursor and other IDEs are excluded by default** because silent replacement fights code. Use the per-app menu item if you want the prototype in a particular editor.
+- **This is a prototype.** It is meant to be audited and run locally, not shipped as a system-wide input method.
+
+## Privacy
+
+- No network entitlement is requested and no network code is present.
+- Spell checking uses the on-device `NSSpellChecker` only.
+- The ignore list is user-managed in `config.json`. Backspace never adds words and never calls `learnWord`.
+- Exclusion settings stay in Application Support on this Mac.
+
+## Security notes for auditors
+
+The event tap observes key-down events for the login session. That is inherent to as-you-type correction. The prototype:
+
+- drops events while paused, excluded, or under Secure Input
+- ignores its own tagged synthetic events
+- never writes typed text to disk or logs
+- keeps decision logic in a separate module that can be read without AppKit
+
+Review `Sources/LocalAutocorrect/EventTapController.swift` and `Sources/TypingIntelligence/TypingEngine.swift` first.

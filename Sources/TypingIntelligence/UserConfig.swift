@@ -1,0 +1,62 @@
+import Foundation
+
+/// On-disk JSON the user can edit: excluded apps and ignored words.
+public struct UserConfig: Codable, Equatable, Sendable {
+    public var excludedBundleIdentifiers: [String]
+    public var ignoredWords: [String]
+    /// Defaults already offered to this config. Used so a user can remove a default
+    /// without it being merged back on the next launch.
+    public var appliedDefaultExclusions: [String]
+
+    public init(
+        excludedBundleIdentifiers: [String],
+        ignoredWords: [String] = [],
+        appliedDefaultExclusions: [String] = AppExclusionList.defaultExcluded.sorted()
+    ) {
+        self.excludedBundleIdentifiers = excludedBundleIdentifiers
+        self.ignoredWords = ignoredWords
+        self.appliedDefaultExclusions = appliedDefaultExclusions
+    }
+
+    public static let `default` = UserConfig(
+        excludedBundleIdentifiers: AppExclusionList.defaultExcluded.sorted(),
+        ignoredWords: [],
+        appliedDefaultExclusions: AppExclusionList.defaultExcluded.sorted()
+    )
+
+    public func makeExclusionList() -> AppExclusionList {
+        AppExclusionList(bundleIdentifiers: Set(excludedBundleIdentifiers))
+    }
+
+    /// Add newly introduced defaults unless this config has already been offered them.
+    public func mergingNewDefaultExclusions(
+        currentDefaults: Set<String> = AppExclusionList.defaultExcluded,
+        legacyDefaults: Set<String> = AppExclusionList.legacyDefaultExcluded
+    ) -> UserConfig {
+        let previouslyApplied = Set(
+            (appliedDefaultExclusions.isEmpty ? Array(legacyDefaults) : appliedDefaultExclusions)
+                .map { $0.lowercased() }
+        )
+        let saved = Set(excludedBundleIdentifiers.map { $0.lowercased() })
+        let newlyIntroduced = currentDefaults.subtracting(previouslyApplied)
+        let merged = saved.union(newlyIntroduced)
+        return UserConfig(
+            excludedBundleIdentifiers: merged.sorted(),
+            ignoredWords: ignoredWords,
+            appliedDefaultExclusions: previouslyApplied.union(currentDefaults).sorted()
+        )
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case excludedBundleIdentifiers
+        case ignoredWords
+        case appliedDefaultExclusions
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        excludedBundleIdentifiers = try container.decode([String].self, forKey: .excludedBundleIdentifiers)
+        ignoredWords = try container.decodeIfPresent([String].self, forKey: .ignoredWords) ?? []
+        appliedDefaultExclusions = try container.decodeIfPresent([String].self, forKey: .appliedDefaultExclusions) ?? []
+    }
+}
