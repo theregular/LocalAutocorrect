@@ -19,6 +19,7 @@ final class SettingsStore {
 
     private(set) var exclusions: AppExclusionList
     private(set) var ignoredWords: [String]
+    private(set) var debugLogging: Bool
     private var appliedDefaultExclusions: [String]
 
     var isEnabled: Bool {
@@ -49,6 +50,7 @@ final class SettingsStore {
         let config = loaded.mergingNewDefaultExclusions()
         self.exclusions = config.makeExclusionList()
         self.ignoredWords = config.ignoredWords
+        self.debugLogging = config.debugLogging
         self.appliedDefaultExclusions = config.appliedDefaultExclusions
         if !fileManager.fileExists(atPath: configFileURL.path) || config != loaded {
             saveConfig()
@@ -87,6 +89,7 @@ final class SettingsStore {
         let config = loaded.mergingNewDefaultExclusions()
         exclusions = config.makeExclusionList()
         ignoredWords = config.ignoredWords
+        debugLogging = config.debugLogging
         appliedDefaultExclusions = config.appliedDefaultExclusions
         ignoreList?.replaceAll(ignoredWords)
         if config != loaded {
@@ -94,9 +97,19 @@ final class SettingsStore {
         }
     }
 
+    func setDebugLogging(_ enabled: Bool) {
+        debugLogging = enabled
+        saveConfig()
+    }
+
     func openConfigFile() {
         saveConfig()
         NSWorkspace.shared.open(configFileURL)
+    }
+
+    func openDebugLog() {
+        DebugLog.ensureFileExists()
+        NSWorkspace.shared.open(DebugLog.fileURL)
     }
 
     var configFileURL: URL {
@@ -114,7 +127,8 @@ final class SettingsStore {
         let config = UserConfig(
             excludedBundleIdentifiers: exclusions.bundleIdentifiers.sorted(),
             ignoredWords: ignoredWords,
-            appliedDefaultExclusions: appliedDefaultExclusions
+            appliedDefaultExclusions: appliedDefaultExclusions,
+            debugLogging: debugLogging
         )
         do {
             let directory = Self.supportDirectory(fileManager: fileManager)
@@ -145,7 +159,8 @@ final class SettingsStore {
             return UserConfig(
                 excludedBundleIdentifiers: legacy.excludedBundleIdentifiers,
                 ignoredWords: [],
-                appliedDefaultExclusions: []
+                appliedDefaultExclusions: [],
+                debugLogging: false
             )
         }
 

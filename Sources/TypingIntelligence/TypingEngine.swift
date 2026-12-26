@@ -74,12 +74,15 @@ public final class TypingEngine {
     /// - Parameter skipAutocorrectUntilWordBoundary: Pass `true` when Accessibility
     ///   shows a word character immediately before the caret. The engine then leaves
     ///   the current partial word unchanged until the next word boundary.
+    /// - Parameter recentText: Text immediately before the caret, typically the
+    ///   Accessibility `beforeCaret` prefix. Capped to `recentTextLimit`.
     public func reset(
         expectingSentenceStart: Bool = false,
-        skipAutocorrectUntilWordBoundary: Bool = false
+        skipAutocorrectUntilWordBoundary: Bool = false,
+        recentText: String = ""
     ) {
         currentWord = ""
-        recentText = ""
+        self.recentText = String(recentText.suffix(recentTextLimit))
         pendingUndo = nil
         self.expectingSentenceStart = expectingSentenceStart
         self.bufferStartedAtSentenceStart = expectingSentenceStart
@@ -124,6 +127,7 @@ public final class TypingEngine {
             restoreTrailingWordFromRecentText()
         } else {
             expectingSentenceStart = true
+            bufferStartedAtSentenceStart = true
         }
         return .passThrough
     }
@@ -180,6 +184,12 @@ public final class TypingEngine {
             expectingSentenceStart = startsNewSentence
             appendRecent(original + boundaryText)
             return .passThrough
+        }
+
+        // First completed word of this buffer: remember whether it was a sentence start
+        // so undoing and deleting it can restore capitalisation for the next first word.
+        if recentText.isEmpty, expectingSentenceStart {
+            bufferStartedAtSentenceStart = true
         }
 
         let replacement = proposedReplacement(for: original)

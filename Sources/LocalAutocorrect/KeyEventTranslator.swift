@@ -4,25 +4,6 @@ import TypingIntelligence
 
 /// Maps a `CGEvent` key-down onto a typing-engine input, or a reset.
 enum KeyEventTranslator {
-    private static let resetKeyCodes: Set<Int64> = [
-        0x7B, // left
-        0x7C, // right
-        0x7D, // down
-        0x7E, // up
-        0x73, // home
-        0x77, // end
-        0x74, // page up
-        0x79, // page down
-        0x75, // forward delete
-        0x35, // escape
-        0x72, // help
-    ]
-
-    private static let backspaceKeyCode: Int64 = 0x33
-    private static let returnKeyCode: Int64 = 0x24
-    private static let keypadEnterKeyCode: Int64 = 0x4C
-    private static let tabKeyCode: Int64 = 0x30
-
     enum Translation {
         case input(TypingInput)
         case ignore
@@ -30,29 +11,36 @@ enum KeyEventTranslator {
 
     static func translate(_ event: CGEvent) -> Translation {
         let flags = event.flags
-        if flags.contains(.maskCommand) || flags.contains(.maskControl) {
-            return .input(.reset)
-        }
-
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+        let action = KeyEventPolicy.classify(
+            keyCode: keyCode,
+            command: flags.contains(.maskCommand),
+            control: flags.contains(.maskControl),
+            alternate: flags.contains(.maskAlternate)
+        )
 
-        if resetKeyCodes.contains(keyCode) {
+        switch action {
+        case .reset:
             return .input(.reset)
-        }
-        if keyCode == backspaceKeyCode {
+        case .backspace:
             return .input(.backspace)
-        }
-        if keyCode == returnKeyCode || keyCode == keypadEnterKeyCode {
+        case .newline:
             return .input(.character("\n"))
+        case .character:
+            guard let character = unicodeCharacter(from: event) else {
+                return .ignore
+            }
+            return .input(.character(character))
         }
-        if keyCode == tabKeyCode {
-            return .input(.character("\t"))
-        }
+    }
 
-        guard let character = unicodeCharacter(from: event) else {
-            return .ignore
-        }
-        return .input(.character(character))
+    static func resetReason(for event: CGEvent) -> KeyEventPolicy.ResetReason {
+        let flags = event.flags
+        return KeyEventPolicy.resetReason(
+            command: flags.contains(.maskCommand),
+            control: flags.contains(.maskControl),
+            alternate: flags.contains(.maskAlternate)
+        )
     }
 
     private static func unicodeCharacter(from event: CGEvent) -> Character? {

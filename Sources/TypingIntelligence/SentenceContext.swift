@@ -1,5 +1,10 @@
 /// Decides whether the next typed word begins a sentence.
 public enum SentenceContext {
+    /// Opening quotes and brackets that may follow sentence-ending punctuation.
+    private static let openingQuotesAndBrackets: Set<Character> = [
+        "\"", "“", "'", "‘", "(", "[",
+    ]
+
     /// Common abbreviations whose trailing period is not a sentence end.
     public static let abbreviations: Set<String> = [
         "e.g", "i.e", "etc", "vs", "viz", "cf",
@@ -27,9 +32,20 @@ public enum SentenceContext {
 
         var trimmed = recentText
         var sawHorizontalWhitespace = false
-        while let last = trimmed.last, last == " " || last == "\t" {
-            sawHorizontalWhitespace = true
-            trimmed.removeLast()
+        // `foo. "hello` / `foo. (hello`: opening quotes and brackets sit after
+        // the terminator, so strip them before looking for whitespace + `.!?`.
+        while true {
+            var stripped = false
+            while let last = trimmed.last, last == " " || last == "\t" {
+                sawHorizontalWhitespace = true
+                trimmed.removeLast()
+                stripped = true
+            }
+            while let last = trimmed.last, openingQuotesAndBrackets.contains(last) {
+                trimmed.removeLast()
+                stripped = true
+            }
+            if !stripped { break }
         }
         guard sawHorizontalWhitespace, let terminator = trimmed.last else { return false }
         guard terminator == "." || terminator == "!" || terminator == "?" else { return false }

@@ -75,4 +75,25 @@ final class AppExclusionListTests: XCTestCase {
         let mergedAgain = removedSpotlight.mergingNewDefaultExclusions()
         XCTAssertFalse(mergedAgain.makeExclusionList().contains("com.apple.Spotlight"))
     }
+
+    func testUserConfigDecodesWithoutDebugLogging() throws {
+        let json = """
+        {"excludedBundleIdentifiers":["com.apple.Terminal"],"ignoredWords":["zid"]}
+        """.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(UserConfig.self, from: json)
+        XCTAssertFalse(decoded.debugLogging)
+        XCTAssertEqual(decoded.ignoredWords, ["zid"])
+    }
+
+    func testUserConfigDecodesWithDebugLogging() throws {
+        let json = """
+        {"excludedBundleIdentifiers":["com.apple.Terminal"],"ignoredWords":[],"debugLogging":true}
+        """.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(UserConfig.self, from: json)
+        XCTAssertTrue(decoded.debugLogging)
+
+        let encoded = try JSONEncoder().encode(decoded)
+        let roundTrip = try JSONDecoder().decode(UserConfig.self, from: encoded)
+        XCTAssertTrue(roundTrip.debugLogging)
+    }
 }

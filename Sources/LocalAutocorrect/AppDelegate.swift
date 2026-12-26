@@ -25,7 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let context = FocusedTextContext.caretResetContext()
                 self?.engine.reset(
                     expectingSentenceStart: context.expectingSentenceStart,
-                    skipAutocorrectUntilWordBoundary: context.caretIsInsideWord
+                    skipAutocorrectUntilWordBoundary: context.caretIsInsideWord,
+                    recentText: context.recentTextPrefix
                 )
             },
             onRequestAccessibility: { [weak self] in

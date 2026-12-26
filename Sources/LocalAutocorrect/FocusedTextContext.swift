@@ -5,6 +5,10 @@ import TypingIntelligence
 
 /// Reads the focused field through Accessibility.
 enum FocusedTextContext {
+    /// PIDs for which `AXManualAccessibility` has already been requested.
+    private static var manualAccessibilityPIDs: Set<pid_t> = []
+    private static let manualAccessibilityPIDCap = 64
+
     struct FocusSnapshot {
         let bundleIdentifier: String?
         let role: String?
@@ -21,6 +25,10 @@ enum FocusedTextContext {
         let expectingSentenceStart: Bool
         /// `true` when Accessibility shows the caret inside an existing word.
         let caretIsInsideWord: Bool
+        /// Last ~160 characters before the caret, or `""` when AX is unknown.
+        let recentTextPrefix: String
+        /// `true` when Accessibility confirmed the field value and caret.
+        let isKnown: Bool
     }
 
     /// `true` when the next word should be capitalised.
@@ -44,11 +52,38 @@ enum FocusedTextContext {
         }
         return CaretResetContext(
             expectingSentenceStart: evaluation.expectingSentenceStart,
-            caretIsInsideWord: evaluation.caretIsInsideWord
+            caretIsInsideWord: evaluation.caretIsInsideWord,
+            recentTextPrefix: evaluation.recentTextPrefix,
+            isKnown: evaluation.isKnown
         )
     }
 
+    /// Ask Chromium/Electron to expose a full AX tree. Native apps ignore this.
+    ///
+    /// Called once per PID. Failures are silent so apps that do not support
+    /// `AXManualAccessibility` keep working as before.
+    static func enableManualAccessibilityIfNeeded(for pid: pid_t) {
+        pruneManualAccessibilityPIDs()
+        guard pid > 0 else { return }
+        if manualAccessibilityPIDs.contains(pid) { return }
+
+        let appElement = AXUIElementCreateApplication(pid)
+        _ = AXUIElementSetAttributeValue(
+            appElement,
+            "AXManualAccessibility" as CFString,
+            kCFBooleanTrue
+        )
+        manualAccessibilityPIDs.insert(pid)
+        if manualAccessibilityPIDs.count > manualAccessibilityPIDCap {
+            pruneManualAccessibilityPIDs(forceCap: true)
+        }
+    }
+
     static func readFocusSnapshot() -> FocusSnapshot? {
+        if let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier {
+            enableManualAccessibilityIfNeeded(for: pid)
+        }
+
         guard let element = focusedElement() else { return nil }
 
         var pid: pid_t = 0
@@ -66,6 +101,17 @@ enum FocusedTextContext {
             value: stringAttribute(kAXValueAttribute, from: element),
             caretUTF16: caretLocation(of: element)
         )
+    }
+
+    private static func pruneManualAccessibilityPIDs(forceCap: Bool = false) {
+        manualAccessibilityPIDs = manualAccessibilityPIDs.filter { pid in
+            NSRunningApplication(processIdentifier: pid) != nil
+        }
+        guard forceCap, manualAccessibilityPIDs.count > manualAccessibilityPIDCap else { return }
+        let overflow = manualAccessibilityPIDs.count - manualAccessibilityPIDCap
+        for pid in manualAccessibilityPIDs.prefix(overflow) {
+            manualAccessibilityPIDs.remove(pid)
+        }
     }
 
     private static func focusedElement() -> AXUIElement? {

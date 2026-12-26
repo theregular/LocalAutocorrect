@@ -7,21 +7,26 @@ public struct UserConfig: Codable, Equatable, Sendable {
     /// Defaults already offered to this config. Used so a user can remove a default
     /// without it being merged back on the next launch.
     public var appliedDefaultExclusions: [String]
+    /// When `true`, append rewrite / undo / reset lines to the local debug log.
+    public var debugLogging: Bool
 
     public init(
         excludedBundleIdentifiers: [String],
         ignoredWords: [String] = [],
-        appliedDefaultExclusions: [String] = AppExclusionList.defaultExcluded.sorted()
+        appliedDefaultExclusions: [String] = AppExclusionList.defaultExcluded.sorted(),
+        debugLogging: Bool = false
     ) {
         self.excludedBundleIdentifiers = excludedBundleIdentifiers
         self.ignoredWords = ignoredWords
         self.appliedDefaultExclusions = appliedDefaultExclusions
+        self.debugLogging = debugLogging
     }
 
     public static let `default` = UserConfig(
         excludedBundleIdentifiers: AppExclusionList.defaultExcluded.sorted(),
         ignoredWords: [],
-        appliedDefaultExclusions: AppExclusionList.defaultExcluded.sorted()
+        appliedDefaultExclusions: AppExclusionList.defaultExcluded.sorted(),
+        debugLogging: false
     )
 
     public func makeExclusionList() -> AppExclusionList {
@@ -43,7 +48,8 @@ public struct UserConfig: Codable, Equatable, Sendable {
         return UserConfig(
             excludedBundleIdentifiers: merged.sorted(),
             ignoredWords: ignoredWords,
-            appliedDefaultExclusions: previouslyApplied.union(currentDefaults).sorted()
+            appliedDefaultExclusions: previouslyApplied.union(currentDefaults).sorted(),
+            debugLogging: debugLogging
         )
     }
 
@@ -51,6 +57,7 @@ public struct UserConfig: Codable, Equatable, Sendable {
         case excludedBundleIdentifiers
         case ignoredWords
         case appliedDefaultExclusions
+        case debugLogging
     }
 
     public init(from decoder: Decoder) throws {
@@ -58,5 +65,6 @@ public struct UserConfig: Codable, Equatable, Sendable {
         excludedBundleIdentifiers = try container.decode([String].self, forKey: .excludedBundleIdentifiers)
         ignoredWords = try container.decodeIfPresent([String].self, forKey: .ignoredWords) ?? []
         appliedDefaultExclusions = try container.decodeIfPresent([String].self, forKey: .appliedDefaultExclusions) ?? []
+        debugLogging = try container.decodeIfPresent(Bool.self, forKey: .debugLogging) ?? false
     }
 }

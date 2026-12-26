@@ -129,6 +129,20 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         openConfig.target = self
         menu.addItem(openConfig)
 
+        menu.addItem(toggleItem(
+            title: "Debug Logging",
+            isOn: settingsStore.debugLogging,
+            action: #selector(toggleDebugLogging)
+        ))
+
+        let openLog = NSMenuItem(
+            title: "Open Debug Log…",
+            action: #selector(openDebugLog),
+            keyEquivalent: ""
+        )
+        openLog.target = self
+        menu.addItem(openLog)
+
         menu.addItem(.separator())
 
         let quit = NSMenuItem(title: "Quit LocalAutocorrect", action: #selector(quitApp), keyEquivalent: "q")
@@ -202,6 +216,14 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func openConfigFile() {
         settingsStore.openConfigFile()
+    }
+
+    @objc private func toggleDebugLogging() {
+        settingsStore.setDebugLogging(!settingsStore.debugLogging)
+    }
+
+    @objc private func openDebugLog() {
+        settingsStore.openDebugLog()
     }
 
     @objc private func quitApp() {
