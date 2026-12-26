@@ -515,4 +515,45 @@ final class TypingEngineTests: XCTestCase {
             .rewrite(TextRewrite(deleteCount: 5, insert: "World "))
         )
     }
+
+    func testSeededPeriodWithoutSpaceCapitalisesAfterFollowingSpace() {
+        let (engine, _) = makeEngine()
+        engine.reset(expectingSentenceStart: false, recentText: "hello.")
+        XCTAssertEqual(engine.recentText, "hello.")
+        XCTAssertEqual(engine.handle(.character(" ")), .passThrough)
+        XCTAssertEqual(engine.recentText, "hello. ")
+
+        TypingHarness.type(engine, "world")
+        XCTAssertEqual(
+            engine.handle(.character(" ")),
+            .rewrite(TextRewrite(deleteCount: 5, insert: "World "))
+        )
+    }
+
+    func testSeededPeriodWithSpaceCapitalisesNextWord() {
+        let (engine, _) = makeEngine()
+        engine.reset(expectingSentenceStart: true, recentText: "hello. ")
+        TypingHarness.type(engine, "world")
+        XCTAssertEqual(
+            engine.handle(.character(" ")),
+            .rewrite(TextRewrite(deleteCount: 5, insert: "World "))
+        )
+    }
+
+    func testOpeningQuoteAfterPeriodCapitalisesQuotedWord() {
+        let (engine, _) = makeEngine()
+        engine.reset(expectingSentenceStart: false)
+        TypingHarness.type(engine, "foo. \"hello")
+        XCTAssertEqual(
+            engine.handle(.character(" ")),
+            .rewrite(TextRewrite(deleteCount: 5, insert: "Hello "))
+        )
+
+        engine.reset(expectingSentenceStart: false)
+        TypingHarness.type(engine, "foo. (hello")
+        XCTAssertEqual(
+            engine.handle(.character(" ")),
+            .rewrite(TextRewrite(deleteCount: 5, insert: "Hello "))
+        )
+    }
 }

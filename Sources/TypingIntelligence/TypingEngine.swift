@@ -74,12 +74,15 @@ public final class TypingEngine {
     /// - Parameter skipAutocorrectUntilWordBoundary: Pass `true` when Accessibility
     ///   shows a word character immediately before the caret. The engine then leaves
     ///   the current partial word unchanged until the next word boundary.
+    /// - Parameter recentText: Text immediately before the caret, typically the
+    ///   Accessibility `beforeCaret` prefix. Capped to `recentTextLimit`.
     public func reset(
         expectingSentenceStart: Bool = false,
-        skipAutocorrectUntilWordBoundary: Bool = false
+        skipAutocorrectUntilWordBoundary: Bool = false,
+        recentText: String = ""
     ) {
         currentWord = ""
-        recentText = ""
+        self.recentText = String(recentText.suffix(recentTextLimit))
         pendingUndo = nil
         self.expectingSentenceStart = expectingSentenceStart
         self.bufferStartedAtSentenceStart = expectingSentenceStart

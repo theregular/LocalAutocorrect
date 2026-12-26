@@ -17,6 +17,26 @@ final class CaretContextTests: XCTestCase {
         )
         XCTAssertFalse(CaretContext.unknown.expectingSentenceStart)
         XCTAssertFalse(CaretContext.unknown.caretIsInsideWord)
+        XCTAssertFalse(CaretContext.unknown.isKnown)
+        XCTAssertEqual(CaretContext.unknown.recentTextPrefix, "")
+    }
+
+    func testKnownPrefixIsSeededFromBeforeCaret() {
+        let afterPeriod = CaretContext.evaluate(value: "hello.", caretUTF16: 6)
+        XCTAssertTrue(afterPeriod.isKnown)
+        XCTAssertEqual(afterPeriod.recentTextPrefix, "hello.")
+        XCTAssertFalse(afterPeriod.expectingSentenceStart)
+    }
+
+    func testPasteTailFallbackUsesBeforeCaretRules() {
+        let pasted = CaretContext.evaluate(pastedTail: "hello.")
+        XCTAssertFalse(pasted.isKnown)
+        XCTAssertEqual(pasted.recentTextPrefix, "hello.")
+        XCTAssertFalse(pasted.expectingSentenceStart)
+        XCTAssertFalse(pasted.caretIsInsideWord)
+
+        let afterSpace = CaretContext.evaluate(pastedTail: "hello. ")
+        XCTAssertTrue(afterSpace.expectingSentenceStart)
     }
 
     func testConfirmedEmptyFieldOrCaretAtStartIsSentenceStart() {

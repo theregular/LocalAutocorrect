@@ -36,6 +36,16 @@ final class SentenceContextTests: XCTestCase {
         XCTAssertFalse(SentenceContext.isSentenceStart(recentText: "see www.example.com. "))
     }
 
+    func testOpeningQuotesAndBracketsAfterTerminatorStartSentences() {
+        XCTAssertTrue(SentenceContext.isSentenceStart(recentText: "Done. \""))
+        XCTAssertTrue(SentenceContext.isSentenceStart(recentText: "Done. ("))
+        XCTAssertTrue(SentenceContext.isSentenceStart(recentText: "Done. “"))
+        XCTAssertTrue(SentenceContext.isSentenceStart(recentText: "Done. '"))
+        XCTAssertTrue(SentenceContext.isSentenceStart(recentText: "Done. ‘"))
+        XCTAssertTrue(SentenceContext.isSentenceStart(recentText: "Done. ["))
+        XCTAssertTrue(SentenceContext.isSentenceStart(recentText: "Done. \" "))
+    }
+
     func testCaretPrefixDetectsFreshFieldAndNewLine() {
         XCTAssertTrue(SentenceContext.isSentenceStart(beforeCaret: ""))
         XCTAssertTrue(SentenceContext.isSentenceStart(beforeCaret: "Hello.\n"))

@@ -15,6 +15,10 @@ final class EventTapController {
     /// Set after a click, arrow, or app switch. AX is read on the next typed character,
     /// after macOS has moved focus and updated the caret.
     private var needsFocusSync = false
+    /// Clipboard tail captured on Cmd+V, used only when Accessibility cannot read the field.
+    private var pendingPastePrefix: String?
+    private static let pastePrefixLimit = 160
+    private static let ansiVKeyCode: Int64 = 9
 
     init(engine: TypingEngine, settingsStore: SettingsStore) {
         self.engine = engine
@@ -81,6 +85,7 @@ final class EventTapController {
         tap = nil
         runLoopSource = nil
         needsFocusSync = false
+        pendingPastePrefix = nil
         engine.reset(expectingSentenceStart: false)
     }
 
@@ -95,6 +100,7 @@ final class EventTapController {
         }
 
         if type == .leftMouseDown || type == .rightMouseDown || type == .otherMouseDown {
+            pendingPastePrefix = nil
             scheduleFocusSync(reason: "mouse click")
             return Unmanaged.passUnretained(event)
         }
@@ -105,6 +111,7 @@ final class EventTapController {
 
         if shouldBypass() {
             needsFocusSync = false
+            pendingPastePrefix = nil
             engine.reset(expectingSentenceStart: false)
             return Unmanaged.passUnretained(event)
         }
@@ -115,6 +122,11 @@ final class EventTapController {
         case .ignore:
             return Unmanaged.passUnretained(event)
         case .input(.reset):
+            if isPlainCommandV(event) {
+                pendingPastePrefix = clipboardTail()
+            } else {
+                pendingPastePrefix = nil
+            }
             let reason = KeyEventTranslator.resetReason(for: event)
             scheduleFocusSync(reason: reason.rawValue)
             return Unmanaged.passUnretained(event)
@@ -157,6 +169,7 @@ final class EventTapController {
     }
 
     @objc private func frontmostAppDidChange() {
+        pendingPastePrefix = nil
         scheduleFocusSync(reason: "focus change")
     }
 
@@ -219,9 +232,69 @@ final class EventTapController {
         guard needsFocusSync else { return }
         needsFocusSync = false
         let context = FocusedTextContext.caretResetContext()
+        if context.isKnown {
+            pendingPastePrefix = nil
+            engine.reset(
+                expectingSentenceStart: context.expectingSentenceStart,
+                skipAutocorrectUntilWordBoundary: context.caretIsInsideWord,
+                recentText: context.recentTextPrefix
+            )
+            logFocusSync(
+                source: "ax",
+                expectingSentenceStart: context.expectingSentenceStart,
+                caretIsInsideWord: context.caretIsInsideWord
+            )
+            return
+        }
+
+        if let pastedTail = pendingPastePrefix {
+            pendingPastePrefix = nil
+            let pasteContext = CaretContext.evaluate(pastedTail: pastedTail)
+            engine.reset(
+                expectingSentenceStart: pasteContext.expectingSentenceStart,
+                skipAutocorrectUntilWordBoundary: pasteContext.caretIsInsideWord,
+                recentText: pasteContext.recentTextPrefix
+            )
+            logFocusSync(
+                source: "paste",
+                expectingSentenceStart: pasteContext.expectingSentenceStart,
+                caretIsInsideWord: pasteContext.caretIsInsideWord
+            )
+            return
+        }
+
         engine.reset(
             expectingSentenceStart: context.expectingSentenceStart,
-            skipAutocorrectUntilWordBoundary: context.caretIsInsideWord
+            skipAutocorrectUntilWordBoundary: context.caretIsInsideWord,
+            recentText: context.recentTextPrefix
+        )
+        logFocusSync(
+            source: "unknown",
+            expectingSentenceStart: context.expectingSentenceStart,
+            caretIsInsideWord: context.caretIsInsideWord
+        )
+    }
+
+    private func isPlainCommandV(_ event: CGEvent) -> Bool {
+        let flags = event.flags
+        let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+        return keyCode == Self.ansiVKeyCode
+            && flags.contains(.maskCommand)
+            && !flags.contains(.maskControl)
+            && !flags.contains(.maskAlternate)
+    }
+
+    private func clipboardTail() -> String? {
+        guard let pasted = NSPasteboard.general.string(forType: .string), !pasted.isEmpty else {
+            return nil
+        }
+        return String(pasted.suffix(Self.pastePrefixLimit))
+    }
+
+    private func logFocusSync(source: String, expectingSentenceStart: Bool, caretIsInsideWord: Bool) {
+        guard canWriteDebugLog() else { return }
+        DebugLog.append(
+            "sync source=\(source) start=\(expectingSentenceStart) insideWord=\(caretIsInsideWord)"
         )
     }
 }

@@ -21,6 +21,10 @@ enum FocusedTextContext {
         let expectingSentenceStart: Bool
         /// `true` when Accessibility shows the caret inside an existing word.
         let caretIsInsideWord: Bool
+        /// Last ~160 characters before the caret, or `""` when AX is unknown.
+        let recentTextPrefix: String
+        /// `true` when Accessibility confirmed the field value and caret.
+        let isKnown: Bool
     }
 
     /// `true` when the next word should be capitalised.
@@ -44,7 +48,9 @@ enum FocusedTextContext {
         }
         return CaretResetContext(
             expectingSentenceStart: evaluation.expectingSentenceStart,
-            caretIsInsideWord: evaluation.caretIsInsideWord
+            caretIsInsideWord: evaluation.caretIsInsideWord,
+            recentTextPrefix: evaluation.recentTextPrefix,
+            isKnown: evaluation.isKnown
         )
     }
 

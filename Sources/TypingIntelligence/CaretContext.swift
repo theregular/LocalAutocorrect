@@ -4,22 +4,38 @@
 /// to expose `AXValue` or `AXSelectedTextRange`; treating that as a fresh field
 /// would capitalise mid-sentence words.
 public enum CaretContext {
+    /// Matches `TypingEngine`'s rolling `recentText` cap.
+    public static let recentTextPrefixLimit = 160
+
     public struct Evaluation: Equatable, Sendable {
         /// `true` when the next word should be capitalised.
         public let expectingSentenceStart: Bool
         /// `true` when the caret sits inside an existing word.
         public let caretIsInsideWord: Bool
+        /// Last ~160 characters before the caret, or `""` when AX is unknown.
+        public let recentTextPrefix: String
+        /// `true` when Accessibility confirmed the field value and caret.
+        public let isKnown: Bool
 
-        public init(expectingSentenceStart: Bool, caretIsInsideWord: Bool) {
+        public init(
+            expectingSentenceStart: Bool,
+            caretIsInsideWord: Bool,
+            recentTextPrefix: String = "",
+            isKnown: Bool = true
+        ) {
             self.expectingSentenceStart = expectingSentenceStart
             self.caretIsInsideWord = caretIsInsideWord
+            self.recentTextPrefix = recentTextPrefix
+            self.isKnown = isKnown
         }
     }
 
     /// AX could not confirm the field contents or caret.
     public static let unknown = Evaluation(
         expectingSentenceStart: false,
-        caretIsInsideWord: false
+        caretIsInsideWord: false,
+        recentTextPrefix: "",
+        isKnown: false
     )
 
     /// Decide sentence-start and mid-word state from an optional AX snapshot.
@@ -31,14 +47,36 @@ public enum CaretContext {
         guard let value, let caretUTF16 else { return unknown }
 
         if value.isEmpty || caretUTF16 <= 0 {
-            return Evaluation(expectingSentenceStart: true, caretIsInsideWord: false)
+            return Evaluation(
+                expectingSentenceStart: true,
+                caretIsInsideWord: false,
+                recentTextPrefix: "",
+                isKnown: true
+            )
         }
 
         let prefix = utf16Prefix(of: value, caretUTF16: caretUTF16)
         return Evaluation(
             expectingSentenceStart: SentenceContext.isSentenceStart(beforeCaret: prefix),
-            caretIsInsideWord: WordHeuristics.prefixEndsInsideWord(prefix)
+            caretIsInsideWord: WordHeuristics.prefixEndsInsideWord(prefix),
+            recentTextPrefix: cappedPrefix(prefix),
+            isKnown: true
         )
+    }
+
+    /// Evaluate a clipboard tail when Accessibility cannot read the field.
+    public static func evaluate(pastedTail: String) -> Evaluation {
+        Evaluation(
+            expectingSentenceStart: SentenceContext.isSentenceStart(beforeCaret: pastedTail),
+            caretIsInsideWord: WordHeuristics.prefixEndsInsideWord(pastedTail),
+            recentTextPrefix: cappedPrefix(pastedTail),
+            isKnown: false
+        )
+    }
+
+    /// Keep only the trailing window the engine can store.
+    public static func cappedPrefix(_ prefix: String) -> String {
+        String(prefix.suffix(recentTextPrefixLimit))
     }
 
     /// Text before a UTF-16 caret offset, matching Accessibility range locations.
