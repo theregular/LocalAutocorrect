@@ -45,6 +45,10 @@ public final class TypingEngine {
     private let spellChecker: SpellChecking
     private var pendingUndo: PendingCorrection?
     private let recentTextLimit = 160
+    /// Sentence-start state at the last reset, used when Backspace re-enters the first buffered word.
+    private var bufferStartedAtSentenceStart = true
+    /// After a caret jump into the middle of a word, leave that partial word uncorrected.
+    private var skipAutocorrectUntilWordBoundary = false
 
     private struct PendingCorrection: Equatable {
         let original: String
@@ -67,11 +71,19 @@ public final class TypingEngine {
     /// - Parameter expectingSentenceStart: Pass `true` after Return, a fresh field,
     ///   or when Accessibility reports the caret at the start of the field or line.
     ///   Pass `false` when the caret landed in the middle of existing text.
-    public func reset(expectingSentenceStart: Bool = false) {
+    /// - Parameter skipAutocorrectUntilWordBoundary: Pass `true` when Accessibility
+    ///   shows a word character immediately before the caret. The engine then leaves
+    ///   the current partial word unchanged until the next word boundary.
+    public func reset(
+        expectingSentenceStart: Bool = false,
+        skipAutocorrectUntilWordBoundary: Bool = false
+    ) {
         currentWord = ""
         recentText = ""
         pendingUndo = nil
         self.expectingSentenceStart = expectingSentenceStart
+        self.bufferStartedAtSentenceStart = expectingSentenceStart
+        self.skipAutocorrectUntilWordBoundary = skipAutocorrectUntilWordBoundary
     }
 
     public func handle(_ input: TypingInput) -> TypingDecision {
@@ -109,11 +121,30 @@ public final class TypingEngine {
             currentWord.removeLast()
         } else if !recentText.isEmpty {
             recentText.removeLast()
-            expectingSentenceStart = SentenceContext.isSentenceStart(beforeCaret: recentText)
+            restoreTrailingWordFromRecentText()
         } else {
             expectingSentenceStart = true
         }
         return .passThrough
+    }
+
+    /// After deleting from `recentText`, pull a trailing word back into `currentWord`.
+    ///
+    /// Completing a word clears `currentWord`, so the next Backspace would otherwise
+    /// nibble `recentText` one character at a time and leave only the newly typed tail
+    /// eligible for spellcheck (`dellta ` → undo → Backspace ×4 → `ta` → `at`).
+    private func restoreTrailingWordFromRecentText() {
+        if let split = WordHeuristics.splitTrailingWord(in: recentText) {
+            recentText = split.prefix
+            currentWord = split.word
+            if recentText.isEmpty {
+                expectingSentenceStart = bufferStartedAtSentenceStart
+            } else {
+                expectingSentenceStart = SentenceContext.isSentenceStart(beforeCaret: recentText)
+            }
+        } else {
+            expectingSentenceStart = SentenceContext.isSentenceStart(beforeCaret: recentText)
+        }
     }
 
     private func handleCharacter(_ character: Character) -> TypingDecision {
@@ -135,10 +166,19 @@ public final class TypingEngine {
         let startsNewSentence = boundary == "\n" || boundary == "\r"
 
         guard !original.isEmpty else {
+            skipAutocorrectUntilWordBoundary = false
             appendRecent(boundaryText)
             if startsNewSentence {
                 expectingSentenceStart = true
             }
+            return .passThrough
+        }
+
+        if skipAutocorrectUntilWordBoundary {
+            skipAutocorrectUntilWordBoundary = false
+            currentWord = ""
+            expectingSentenceStart = startsNewSentence
+            appendRecent(original + boundaryText)
             return .passThrough
         }
 

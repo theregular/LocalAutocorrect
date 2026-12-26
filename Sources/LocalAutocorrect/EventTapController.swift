@@ -150,7 +150,11 @@ final class EventTapController {
     }
 
     private func resetEngineFromFocus() {
-        engine.reset(expectingSentenceStart: FocusedTextContext.shouldCapitaliseNextWord())
+        let context = FocusedTextContext.caretResetContext()
+        engine.reset(
+            expectingSentenceStart: context.expectingSentenceStart,
+            skipAutocorrectUntilWordBoundary: context.caretIsInsideWord
+        )
     }
 }
 

@@ -127,4 +127,33 @@ public enum WordHeuristics {
         guard let first = word.first, first.isLowercase else { return word }
         return String(first).uppercased() + word.dropFirst()
     }
+
+    /// Split `text` into the prefix before its trailing word, if it ends inside a word.
+    ///
+    /// Word boundaries follow `isWordCharacter(_:currentWord:)`, so contractions,
+    /// hyphenated words, versions, and initials stay intact.
+    public static func splitTrailingWord(in text: String) -> (prefix: String, word: String)? {
+        var word = ""
+        var wordStart = text.startIndex
+        var index = text.startIndex
+        while index < text.endIndex {
+            let character = text[index]
+            if isWordCharacter(character, currentWord: word) {
+                if word.isEmpty {
+                    wordStart = index
+                }
+                word.append(character)
+            } else {
+                word = ""
+            }
+            index = text.index(after: index)
+        }
+        guard !word.isEmpty else { return nil }
+        return (String(text[..<wordStart]), word)
+    }
+
+    /// `true` when the text immediately before the caret is still inside a word.
+    public static func prefixEndsInsideWord(_ prefix: String) -> Bool {
+        splitTrailingWord(in: prefix) != nil
+    }
 }

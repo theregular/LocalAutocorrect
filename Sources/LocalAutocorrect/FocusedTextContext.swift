@@ -13,29 +13,49 @@ enum FocusedTextContext {
         let caretUTF16: Int
     }
 
+    /// Caret context used to restore engine state after a click, arrow, or app switch.
+    struct CaretResetContext {
+        /// `true` when the next word should be capitalised.
+        let expectingSentenceStart: Bool
+        /// `true` when Accessibility shows the caret inside an existing word.
+        let caretIsInsideWord: Bool
+    }
+
     /// `true` when the next word should be capitalised.
     ///
     /// If Accessibility cannot read the field, default to sentence-start so a fresh
     /// input still capitalises. Mid-sentence clicks are only suppressed when AX
     /// reports a caret that is clearly inside existing text.
     static func shouldCapitaliseNextWord() -> Bool {
+        caretResetContext().expectingSentenceStart
+    }
+
+    /// Read sentence-start and mid-word state from the focused field.
+    ///
+    /// If Accessibility cannot read the field, treat it as a fresh sentence start
+    /// and do not skip autocorrect. Mid-word skips apply only when AX reports a
+    /// word character immediately before the caret.
+    static func caretResetContext() -> CaretResetContext {
         guard let snapshot = readFocusSnapshot() else {
-            return true
+            return CaretResetContext(expectingSentenceStart: true, caretIsInsideWord: false)
         }
 
         if snapshot.value.isEmpty {
-            return true
+            return CaretResetContext(expectingSentenceStart: true, caretIsInsideWord: false)
         }
 
         let caret = snapshot.caretUTF16
         if caret <= 0 {
-            return true
+            return CaretResetContext(expectingSentenceStart: true, caretIsInsideWord: false)
         }
 
         let nsValue = snapshot.value as NSString
         let clamped = min(caret, nsValue.length)
         let prefix = nsValue.substring(to: clamped)
-        return SentenceContext.isSentenceStart(beforeCaret: prefix)
+        return CaretResetContext(
+            expectingSentenceStart: SentenceContext.isSentenceStart(beforeCaret: prefix),
+            caretIsInsideWord: WordHeuristics.prefixEndsInsideWord(prefix)
+        )
     }
 
     static func readFocusSnapshot() -> FocusSnapshot? {

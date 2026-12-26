@@ -330,4 +330,104 @@ final class TypingEngineTests: XCTestCase {
         TypingHarness.type(engine, "zid")
         XCTAssertEqual(engine.handle(.character(" ")), .passThrough)
     }
+
+    func testUndoThenBackspaceRestoresWordSoTailIsNotSpellcheckedAlone() {
+        let (engine, _) = makeEngine(corrections: [
+            "dellta": "delta",
+            "ta": "at",
+        ])
+
+        TypingHarness.type(engine, "dellta")
+        XCTAssertEqual(
+            engine.handle(.character(" ")),
+            .rewrite(TextRewrite(deleteCount: 6, insert: "delta "))
+        )
+        XCTAssertEqual(
+            engine.handle(.backspace),
+            .rewrite(TextRewrite(deleteCount: 6, insert: "dellta "))
+        )
+
+        // Space, then l/t/a — leaves `del` on screen and in `currentWord`.
+        for _ in 0..<4 {
+            XCTAssertEqual(engine.handle(.backspace), .passThrough)
+        }
+        XCTAssertEqual(engine.currentWord, "del")
+
+        TypingHarness.type(engine, "ta")
+        XCTAssertEqual(engine.currentWord, "delta")
+        XCTAssertEqual(engine.handle(.character(" ")), .passThrough)
+        XCTAssertEqual(engine.recentText, "delta ")
+    }
+
+    func testBackspaceAcrossSpaceReentersPreviousWordForEditing() {
+        let (engine, _) = makeEngine()
+        TypingHarness.type(engine, "hello world ")
+        XCTAssertEqual(engine.recentText, "hello world ")
+        XCTAssertEqual(engine.currentWord, "")
+
+        XCTAssertEqual(engine.handle(.backspace), .passThrough)
+        XCTAssertEqual(engine.currentWord, "world")
+        XCTAssertEqual(engine.recentText, "hello ")
+
+        XCTAssertEqual(engine.handle(.backspace), .passThrough)
+        XCTAssertEqual(engine.currentWord, "worl")
+        TypingHarness.type(engine, "d")
+        XCTAssertEqual(engine.currentWord, "world")
+        XCTAssertEqual(engine.handle(.character(" ")), .passThrough)
+        XCTAssertEqual(engine.recentText, "hello world ")
+    }
+
+    func testBackspaceIntoSentenceStartWordPreservesCapitalisation() {
+        let (engine, _) = makeEngine()
+        TypingHarness.type(engine, "Hello. ")
+        TypingHarness.type(engine, "World ")
+        XCTAssertEqual(engine.recentText, "Hello. World ")
+
+        XCTAssertEqual(engine.handle(.backspace), .passThrough)
+        XCTAssertEqual(engine.currentWord, "World")
+        XCTAssertEqual(engine.recentText, "Hello. ")
+        XCTAssertTrue(engine.expectingSentenceStart)
+
+        for _ in 0..<5 {
+            XCTAssertEqual(engine.handle(.backspace), .passThrough)
+        }
+        XCTAssertEqual(engine.currentWord, "")
+        XCTAssertEqual(engine.recentText, "Hello. ")
+        XCTAssertTrue(engine.expectingSentenceStart)
+
+        TypingHarness.type(engine, "next")
+        XCTAssertEqual(
+            engine.handle(.character(" ")),
+            .rewrite(TextRewrite(deleteCount: 4, insert: "Next "))
+        )
+    }
+
+    func testMidWordResetSkipsAutocorrectOnlyUntilNextBoundary() {
+        let (engine, _) = makeEngine(corrections: [
+            "ta": "at",
+            "teh": "the",
+        ])
+        engine.reset(expectingSentenceStart: false, skipAutocorrectUntilWordBoundary: true)
+
+        TypingHarness.type(engine, "ta")
+        XCTAssertEqual(engine.currentWord, "ta")
+        XCTAssertEqual(engine.handle(.character(" ")), .passThrough)
+        XCTAssertEqual(engine.recentText, "ta ")
+
+        TypingHarness.type(engine, "teh")
+        XCTAssertEqual(
+            engine.handle(.character(" ")),
+            .rewrite(TextRewrite(deleteCount: 3, insert: "the "))
+        )
+    }
+
+    func testResetAfterWhitespaceStillSpellchecksTheNextWord() {
+        let (engine, _) = makeEngine(corrections: ["teh": "the"])
+        engine.reset(expectingSentenceStart: false, skipAutocorrectUntilWordBoundary: false)
+        TypingHarness.type(engine, "teh")
+        XCTAssertEqual(
+            engine.handle(.character(" ")),
+            .rewrite(TextRewrite(deleteCount: 3, insert: "the "))
+        )
+    }
 }

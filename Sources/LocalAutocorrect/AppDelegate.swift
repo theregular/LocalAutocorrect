@@ -22,7 +22,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = StatusItemController(
             settingsStore: settingsStore,
             onToggleEnabled: { [weak self] in
-                self?.engine.reset(expectingSentenceStart: FocusedTextContext.shouldCapitaliseNextWord())
+                let context = FocusedTextContext.caretResetContext()
+                self?.engine.reset(
+                    expectingSentenceStart: context.expectingSentenceStart,
+                    skipAutocorrectUntilWordBoundary: context.caretIsInsideWord
+                )
             },
             onRequestAccessibility: { [weak self] in
                 self?.requestAccessibility()

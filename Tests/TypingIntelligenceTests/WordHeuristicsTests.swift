@@ -51,4 +51,21 @@ final class WordHeuristicsTests: XCTestCase {
         XCTAssertNil(WordHeuristics.standaloneIReplacement(for: "in"))
         XCTAssertNil(WordHeuristics.standaloneIReplacement(for: "I"))
     }
+
+    func testSplitTrailingWordAndMidWordPrefix() {
+        XCTAssertEqual(WordHeuristics.splitTrailingWord(in: "hello dellta")?.word, "dellta")
+        XCTAssertEqual(WordHeuristics.splitTrailingWord(in: "hello dellta")?.prefix, "hello ")
+        XCTAssertEqual(WordHeuristics.splitTrailingWord(in: "don't")?.word, "don't")
+        XCTAssertEqual(WordHeuristics.splitTrailingWord(in: "well-known")?.word, "well-known")
+        XCTAssertEqual(WordHeuristics.splitTrailingWord(in: "e.g")?.word, "e.g")
+        XCTAssertNil(WordHeuristics.splitTrailingWord(in: "hello "))
+        XCTAssertNil(WordHeuristics.splitTrailingWord(in: "Hello."))
+        XCTAssertNil(WordHeuristics.splitTrailingWord(in: ""))
+
+        XCTAssertTrue(WordHeuristics.prefixEndsInsideWord("del"))
+        XCTAssertTrue(WordHeuristics.prefixEndsInsideWord("hello wor"))
+        XCTAssertFalse(WordHeuristics.prefixEndsInsideWord("hello "))
+        XCTAssertFalse(WordHeuristics.prefixEndsInsideWord("Hello. "))
+        XCTAssertFalse(WordHeuristics.prefixEndsInsideWord(""))
+    }
 }
