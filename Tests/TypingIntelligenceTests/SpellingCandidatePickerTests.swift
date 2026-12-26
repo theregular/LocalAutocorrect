@@ -37,4 +37,33 @@ final class SpellingCandidatePickerTests: XCTestCase {
         XCTAssertEqual(SpellingCandidatePicker.damerauLevenshtein("teh", "the"), 1)
         XCTAssertEqual(SpellingCandidatePicker.damerauLevenshtein("soimething", "something"), 1)
     }
+
+    func testNonMisspelledWordIgnoresDirectCorrection() {
+        let picked = SpellingCandidatePicker.bestCorrection(
+            for: "delete",
+            correction: "delete",
+            guesses: ["deleted"],
+            isMisspelled: false
+        )
+        XCTAssertNil(picked)
+
+        let rewritten = SpellingCandidatePicker.bestCorrection(
+            for: "the",
+            correction: "thee",
+            guesses: ["thee"],
+            isMisspelled: false
+        )
+        XCTAssertNil(rewritten)
+    }
+
+    func testDistantDirectCorrectionIsRejected() {
+        XCTAssertFalse(SpellingCandidatePicker.isCloseMatch("delete", "back-delete"))
+        let picked = SpellingCandidatePicker.bestCorrection(
+            for: "delete",
+            correction: "back-delete",
+            guesses: ["back-delete"],
+            isMisspelled: true
+        )
+        XCTAssertNil(picked)
+    }
 }

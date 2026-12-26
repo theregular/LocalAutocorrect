@@ -105,7 +105,7 @@ When `IsSecureEventInputEnabled()` is true — a password field or password mana
 
 - **Accessibility is mandatory.** Without it, `tapCreate` fails and nothing is corrected.
 - **Secure Input hides keys.** Password fields, some password managers, and `sudo` in Terminal stop delivery. The prototype pauses rather than guessing.
-- **Caret context after a click depends on Accessibility.** The prototype reads `AXFocusedUIElement`, `AXValue`, and `AXSelectedTextRange` when it can. If that read fails, it treats the next word as a sentence start so a fresh field still capitalises.
+- **Caret context after a click depends on Accessibility.** The prototype reads `AXFocusedUIElement`, `AXValue`, and `AXSelectedTextRange` on the first typed character after a click, arrow, or app switch, once focus has settled. If that read fails, it does not guess sentence-start. Typing `.` / `!` / `?` plus Space, or pressing Return, still starts a new sentence.
 - **Some apps ignore synthetic events** or use custom text engines (games, remote desktop, certain Java/Qt views). Corrections may not land there.
 - **macOS may disable a slow tap.** The host re-enables the tap on timeout and on a short watchdog timer.
 - **Backspace counts characters, not UTF-16 units.** English corrections are fine; unusual grapheme clusters can be off by one delete.

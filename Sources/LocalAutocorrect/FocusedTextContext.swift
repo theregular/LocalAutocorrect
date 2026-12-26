@@ -9,8 +9,10 @@ enum FocusedTextContext {
         let bundleIdentifier: String?
         let role: String?
         let subrole: String?
-        let value: String
-        let caretUTF16: Int
+        /// `nil` when AX could not read the field contents.
+        let value: String?
+        /// `nil` when AX could not read the caret. UTF-16 offset.
+        let caretUTF16: Int?
     }
 
     /// Caret context used to restore engine state after a click, arrow, or app switch.
@@ -22,39 +24,27 @@ enum FocusedTextContext {
     }
 
     /// `true` when the next word should be capitalised.
-    ///
-    /// If Accessibility cannot read the field, default to sentence-start so a fresh
-    /// input still capitalises. Mid-sentence clicks are only suppressed when AX
-    /// reports a caret that is clearly inside existing text.
     static func shouldCapitaliseNextWord() -> Bool {
         caretResetContext().expectingSentenceStart
     }
 
     /// Read sentence-start and mid-word state from the focused field.
     ///
-    /// If Accessibility cannot read the field, treat it as a fresh sentence start
-    /// and do not skip autocorrect. Mid-word skips apply only when AX reports a
-    /// word character immediately before the caret.
+    /// Unknown AX reads never guess sentence-start. Only a confirmed empty field,
+    /// caret at 0, or a sentence-ending prefix capitalises the next word.
     static func caretResetContext() -> CaretResetContext {
-        guard let snapshot = readFocusSnapshot() else {
-            return CaretResetContext(expectingSentenceStart: true, caretIsInsideWord: false)
+        let evaluation: CaretContext.Evaluation
+        if let snapshot = readFocusSnapshot() {
+            evaluation = CaretContext.evaluate(
+                value: snapshot.value,
+                caretUTF16: snapshot.caretUTF16
+            )
+        } else {
+            evaluation = CaretContext.unknown
         }
-
-        if snapshot.value.isEmpty {
-            return CaretResetContext(expectingSentenceStart: true, caretIsInsideWord: false)
-        }
-
-        let caret = snapshot.caretUTF16
-        if caret <= 0 {
-            return CaretResetContext(expectingSentenceStart: true, caretIsInsideWord: false)
-        }
-
-        let nsValue = snapshot.value as NSString
-        let clamped = min(caret, nsValue.length)
-        let prefix = nsValue.substring(to: clamped)
         return CaretResetContext(
-            expectingSentenceStart: SentenceContext.isSentenceStart(beforeCaret: prefix),
-            caretIsInsideWord: WordHeuristics.prefixEndsInsideWord(prefix)
+            expectingSentenceStart: evaluation.expectingSentenceStart,
+            caretIsInsideWord: evaluation.caretIsInsideWord
         )
     }
 
@@ -73,8 +63,8 @@ enum FocusedTextContext {
             bundleIdentifier: bundleIdentifier,
             role: stringAttribute(kAXRoleAttribute, from: element),
             subrole: stringAttribute(kAXSubroleAttribute, from: element),
-            value: stringAttribute(kAXValueAttribute, from: element) ?? "",
-            caretUTF16: caretLocation(of: element) ?? 0
+            value: stringAttribute(kAXValueAttribute, from: element),
+            caretUTF16: caretLocation(of: element)
         )
     }
 

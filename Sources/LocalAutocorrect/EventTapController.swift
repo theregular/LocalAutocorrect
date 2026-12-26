@@ -12,6 +12,9 @@ final class EventTapController {
     private var watchdog: Timer?
     /// While true, key events are passed through so injected edits cannot undo themselves.
     private var isInjecting = false
+    /// Set after a click, arrow, or app switch. AX is read on the next typed character,
+    /// after macOS has moved focus and updated the caret.
+    private var needsFocusSync = false
 
     init(engine: TypingEngine, settingsStore: SettingsStore) {
         self.engine = engine
@@ -77,6 +80,7 @@ final class EventTapController {
         }
         tap = nil
         runLoopSource = nil
+        needsFocusSync = false
         engine.reset(expectingSentenceStart: false)
     }
 
@@ -91,7 +95,7 @@ final class EventTapController {
         }
 
         if type == .leftMouseDown || type == .rightMouseDown || type == .otherMouseDown {
-            resetEngineFromFocus()
+            scheduleFocusSync()
             return Unmanaged.passUnretained(event)
         }
 
@@ -100,6 +104,7 @@ final class EventTapController {
         }
 
         if shouldBypass() {
+            needsFocusSync = false
             engine.reset(expectingSentenceStart: false)
             return Unmanaged.passUnretained(event)
         }
@@ -110,9 +115,12 @@ final class EventTapController {
         case .ignore:
             return Unmanaged.passUnretained(event)
         case .input(.reset):
-            resetEngineFromFocus()
+            scheduleFocusSync()
             return Unmanaged.passUnretained(event)
         case .input(let input):
+            if case .character = input {
+                syncFocusIfNeeded()
+            }
             switch engine.handle(input) {
             case .passThrough:
                 return Unmanaged.passUnretained(event)
@@ -146,10 +154,19 @@ final class EventTapController {
     }
 
     @objc private func frontmostAppDidChange() {
-        resetEngineFromFocus()
+        scheduleFocusSync()
     }
 
-    private func resetEngineFromFocus() {
+    /// Drop the typing buffer immediately. Focus and caret are still in flux.
+    private func scheduleFocusSync() {
+        engine.reset(expectingSentenceStart: false, skipAutocorrectUntilWordBoundary: false)
+        needsFocusSync = true
+    }
+
+    /// Read Accessibility after the first typed character, once focus has settled.
+    private func syncFocusIfNeeded() {
+        guard needsFocusSync else { return }
+        needsFocusSync = false
         let context = FocusedTextContext.caretResetContext()
         engine.reset(
             expectingSentenceStart: context.expectingSentenceStart,

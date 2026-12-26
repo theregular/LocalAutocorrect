@@ -4,20 +4,23 @@
 /// `checkSpelling` flags the word. In that case the top close guess is used.
 public enum SpellingCandidatePicker {
     /// Returns a replacement for `word`, or `nil` when nothing safe is available.
+    ///
+    /// A rewrite is considered only when AppleSpell flags the token as misspelled.
+    /// Both the direct `correction` and later guesses must be close matches.
     public static func bestCorrection(
         for word: String,
         correction: String?,
         guesses: [String],
         isMisspelled: Bool
     ) -> String? {
+        guard isMisspelled else { return nil }
+
         if let correction {
             let trimmed = correction.trimmingCharacters(in: .whitespacesAndNewlines)
-            if isSafeSingleWord(trimmed, replacing: word) {
+            if isAcceptable(trimmed, replacing: word) {
                 return trimmed
             }
         }
-
-        guard isMisspelled else { return nil }
 
         for guess in guesses {
             let trimmed = guess.trimmingCharacters(in: .whitespacesAndNewlines)
