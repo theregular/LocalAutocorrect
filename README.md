@@ -58,6 +58,7 @@ The menu shows whether permission is currently granted.
 - **Enable / Disable for [frontmost app]** — per-app exclusion for whatever is currently focused.
 - **Auto-Capitalise Sentences**, **Auto-Correct Spelling**, **Fix Double Caps**.
 - **Add Word to Ignore List…** and **Open Config File…**.
+- **Debug Logging** and **Open Debug Log…**. When logging is on, rewrite, undo, and reset lines go to `~/Library/Logs/LocalAutocorrect.log`. Excluded apps and secure fields are never logged.
 - **Quit**.
 
 ## Excluded apps
@@ -79,7 +80,7 @@ The live config is stored as JSON at:
 ~/Library/Application Support/LocalAutocorrect/config.json
 ```
 
-The file is created on first launch. Edit `excludedBundleIdentifiers` or `ignoredWords` and reopen the menu (or relaunch). Bundle identifiers are matched case-insensitively. Words are added to `ignoredWords` only when you edit the file or use **Add Word to Ignore List…**.
+The file is created on first launch. Edit `excludedBundleIdentifiers`, `ignoredWords`, or `debugLogging` and reopen the menu (or relaunch). Bundle identifiers are matched case-insensitively. Words are added to `ignoredWords` only when you edit the file or use **Add Word to Ignore List…**. `debugLogging` defaults to `false` and is optional in older config files.
 
 On upgrade, newly introduced default exclusions are merged into an existing `config.json` once. `appliedDefaultExclusions` records which defaults have already been offered, so a bundle ID you later remove is not added back.
 

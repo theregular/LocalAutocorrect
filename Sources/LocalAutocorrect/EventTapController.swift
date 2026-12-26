@@ -95,7 +95,7 @@ final class EventTapController {
         }
 
         if type == .leftMouseDown || type == .rightMouseDown || type == .otherMouseDown {
-            scheduleFocusSync()
+            scheduleFocusSync(reason: "mouse click")
             return Unmanaged.passUnretained(event)
         }
 
@@ -115,16 +115,19 @@ final class EventTapController {
         case .ignore:
             return Unmanaged.passUnretained(event)
         case .input(.reset):
-            scheduleFocusSync()
+            let reason = KeyEventTranslator.resetReason(for: event)
+            scheduleFocusSync(reason: reason.rawValue)
             return Unmanaged.passUnretained(event)
         case .input(let input):
             if case .character = input {
                 syncFocusIfNeeded()
             }
+            let originalWord = engine.currentWord
             switch engine.handle(input) {
             case .passThrough:
                 return Unmanaged.passUnretained(event)
             case .rewrite(let rewrite):
+                logRewrite(input: input, originalWord: originalWord, rewrite: rewrite)
                 isInjecting = true
                 TextInjector.apply(rewrite)
                 isInjecting = false
@@ -154,13 +157,61 @@ final class EventTapController {
     }
 
     @objc private func frontmostAppDidChange() {
-        scheduleFocusSync()
+        scheduleFocusSync(reason: "focus change")
     }
 
     /// Drop the typing buffer immediately. Focus and caret are still in flux.
-    private func scheduleFocusSync() {
+    private func scheduleFocusSync(reason: String) {
+        logReset(reason: reason)
         engine.reset(expectingSentenceStart: false, skipAutocorrectUntilWordBoundary: false)
         needsFocusSync = true
+    }
+
+    private func logRewrite(input: TypingInput, originalWord: String, rewrite: TextRewrite) {
+        guard canWriteDebugLog() else { return }
+        let bundleID = currentBundleIdentifier() ?? "unknown"
+        if case .backspace = input {
+            DebugLog.append("undo restored=\"\(rewrite.insert)\" app=\(bundleID)")
+        } else {
+            DebugLog.append(
+                "rewrite \"\(originalWord)\" -> \"\(rewrite.insert)\" app=\(bundleID)"
+            )
+        }
+    }
+
+    private func logReset(reason: String) {
+        guard canWriteDebugLog() else { return }
+        let bundleID = currentBundleIdentifier() ?? "unknown"
+        DebugLog.append("reset reason=\(reason) app=\(bundleID)")
+    }
+
+    private func canWriteDebugLog() -> Bool {
+        guard settingsStore.debugLogging else { return false }
+        if SecureInput.isEnabled { return false }
+        let focus = FocusedTextContext.readFocusSnapshot()
+        if focus?.subrole == "AXSecureTextField" { return false }
+        let bundleID = FocusedInputPolicy.effectiveBundleIdentifier(
+            frontmostBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+            focusedBundleID: focus?.bundleIdentifier
+        )
+        if settingsStore.exclusions.contains(bundleID) { return false }
+        if FocusedInputPolicy.shouldSkipAutocorrect(
+            frontmostBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+            focusedBundleID: focus?.bundleIdentifier,
+            role: focus?.role,
+            subrole: focus?.subrole,
+            exclusions: settingsStore.exclusions
+        ) {
+            return false
+        }
+        return true
+    }
+
+    private func currentBundleIdentifier() -> String? {
+        FocusedInputPolicy.effectiveBundleIdentifier(
+            frontmostBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+            focusedBundleID: FocusedTextContext.readFocusSnapshot()?.bundleIdentifier
+        )
     }
 
     /// Read Accessibility after the first typed character, once focus has settled.
