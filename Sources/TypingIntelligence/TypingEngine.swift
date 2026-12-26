@@ -124,6 +124,7 @@ public final class TypingEngine {
             restoreTrailingWordFromRecentText()
         } else {
             expectingSentenceStart = true
+            bufferStartedAtSentenceStart = true
         }
         return .passThrough
     }
@@ -180,6 +181,12 @@ public final class TypingEngine {
             expectingSentenceStart = startsNewSentence
             appendRecent(original + boundaryText)
             return .passThrough
+        }
+
+        // First completed word of this buffer: remember whether it was a sentence start
+        // so undoing and deleting it can restore capitalisation for the next first word.
+        if recentText.isEmpty, expectingSentenceStart {
+            bufferStartedAtSentenceStart = true
         }
 
         let replacement = proposedReplacement(for: original)
