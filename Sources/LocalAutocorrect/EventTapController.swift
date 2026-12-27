@@ -165,7 +165,11 @@ final class EventTapController {
             focusedBundleID: focus?.bundleIdentifier,
             role: focus?.role,
             subrole: focus?.subrole,
-            exclusions: settingsStore.exclusions
+            exclusions: settingsStore.exclusions,
+            description: focus?.description,
+            title: focus?.title,
+            domIdentifier: focus?.domIdentifier,
+            domClasses: focus?.domClasses ?? []
         )
     }
 
@@ -224,7 +228,11 @@ final class EventTapController {
             focusedBundleID: focus?.bundleIdentifier,
             role: focus?.role,
             subrole: focus?.subrole,
-            exclusions: settingsStore.exclusions
+            exclusions: settingsStore.exclusions,
+            description: focus?.description,
+            title: focus?.title,
+            domIdentifier: focus?.domIdentifier,
+            domClasses: focus?.domClasses ?? []
         ) {
             return false
         }

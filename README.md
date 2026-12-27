@@ -69,6 +69,7 @@ By default the prototype stays out of:
 - Native Apple apps that already run system autocorrect: Notes, Mail, Messages, TextEdit, Safari.
 - Launchers and non-activating search panels: Spotlight, Raycast, Alfred, LaunchBar.
 - Any focused `AXSearchField` or `AXComboBox`, including search bars whose inline autocomplete consumes Backspace.
+- Embedded terminal inputs inside Electron/IDE apps (xterm.js, Ghostty, Cove), even when the host app itself is not excluded. Chat and composer fields in those apps still get autocorrect.
 
 Spotlight does not become the frontmost app. The prototype therefore also reads the focused Accessibility element’s process ID and bundle identifier, and checks that against the exclusion list.
 
@@ -111,7 +112,7 @@ When `IsSecureEventInputEnabled()` is true — a password field or password mana
 - **macOS may disable a slow tap.** The host re-enables the tap on timeout and on a short watchdog timer.
 - **Backspace counts characters, not UTF-16 units.** English corrections are fine; unusual grapheme clusters can be off by one delete.
 - **Real-word grammar errors are out of scope.** `AppleSpell` corrects non-words (`teh`), not `their`/`there`.
-- **Cursor and other IDEs are excluded by default** because silent replacement fights code. Use the per-app menu item if you want the prototype in a particular editor.
+- **Cursor and other IDEs are excluded by default** because silent replacement fights code. Use the per-app menu item if you want the prototype in a particular editor. Integrated terminal panes stay skipped even after that, because they expose an Accessibility textarea whose DOM class or description identifies the terminal.
 - **This is a prototype.** It is meant to be audited and run locally, not shipped as a system-wide input method.
 
 ## Privacy
