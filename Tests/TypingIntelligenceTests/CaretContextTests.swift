@@ -15,6 +15,13 @@ final class CaretContextTests: XCTestCase {
             CaretContext.evaluate(value: nil, caretUTF16: nil),
             CaretContext.unknown
         )
+        XCTAssertEqual(
+            CaretContext.evaluate(value: "", caretUTF16: nil),
+            CaretContext.unknown
+        )
+        let emptyValueMissingCaret = CaretContext.evaluate(value: "", caretUTF16: nil)
+        XCTAssertFalse(emptyValueMissingCaret.isKnown)
+        XCTAssertFalse(emptyValueMissingCaret.expectingSentenceStart)
         XCTAssertFalse(CaretContext.unknown.expectingSentenceStart)
         XCTAssertFalse(CaretContext.unknown.caretIsInsideWord)
         XCTAssertFalse(CaretContext.unknown.isKnown)
@@ -70,5 +77,53 @@ final class CaretContextTests: XCTestCase {
         let afterSpace = CaretContext.evaluate(value: "Hello world", caretUTF16: 6)
         XCTAssertFalse(afterSpace.expectingSentenceStart)
         XCTAssertFalse(afterSpace.caretIsInsideWord)
+    }
+
+    func testConfirmedEmptyMarkerPrefixIsSentenceStart() {
+        let empty = CaretContext.evaluate(prefixBeforeCaret: "")
+        XCTAssertTrue(empty.isKnown)
+        XCTAssertTrue(empty.expectingSentenceStart)
+        XCTAssertFalse(empty.caretIsInsideWord)
+        XCTAssertEqual(empty.recentTextPrefix, "")
+    }
+
+    func testMarkerPrefixAfterPeriodCapitalisesNextWord() {
+        let afterPeriod = CaretContext.evaluate(prefixBeforeCaret: "Hello. ")
+        XCTAssertTrue(afterPeriod.isKnown)
+        XCTAssertTrue(afterPeriod.expectingSentenceStart)
+        XCTAssertFalse(afterPeriod.caretIsInsideWord)
+        XCTAssertEqual(afterPeriod.recentTextPrefix, "Hello. ")
+    }
+
+    func testMarkerPrefixMidSentenceDoesNotCapitalise() {
+        let midSentence = CaretContext.evaluate(prefixBeforeCaret: "Hello world")
+        XCTAssertTrue(midSentence.isKnown)
+        XCTAssertFalse(midSentence.expectingSentenceStart)
+        XCTAssertTrue(midSentence.caretIsInsideWord)
+        XCTAssertEqual(midSentence.recentTextPrefix, "Hello world")
+    }
+
+    func testMarkerPrefixMidWordSkipsUntilBoundary() {
+        let midWord = CaretContext.evaluate(prefixBeforeCaret: "Hello wor")
+        XCTAssertTrue(midWord.isKnown)
+        XCTAssertFalse(midWord.expectingSentenceStart)
+        XCTAssertTrue(midWord.caretIsInsideWord)
+    }
+
+    func testMarkerPrefixTrailingNewlineAndWhitespace() {
+        let afterNewline = CaretContext.evaluate(prefixBeforeCaret: "Hello.\n")
+        XCTAssertTrue(afterNewline.isKnown)
+        XCTAssertTrue(afterNewline.expectingSentenceStart)
+        XCTAssertFalse(afterNewline.caretIsInsideWord)
+
+        let trailingSpaces = CaretContext.evaluate(prefixBeforeCaret: "   ")
+        XCTAssertTrue(trailingSpaces.isKnown)
+        XCTAssertTrue(trailingSpaces.expectingSentenceStart)
+        XCTAssertFalse(trailingSpaces.caretIsInsideWord)
+
+        let midSentenceSpace = CaretContext.evaluate(prefixBeforeCaret: "Hello ")
+        XCTAssertTrue(midSentenceSpace.isKnown)
+        XCTAssertFalse(midSentenceSpace.expectingSentenceStart)
+        XCTAssertFalse(midSentenceSpace.caretIsInsideWord)
     }
 }

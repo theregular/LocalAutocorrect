@@ -259,9 +259,12 @@ final class EventTapController {
                 recentText: context.recentTextPrefix
             )
             logFocusSync(
-                source: "ax",
+                source: context.source,
                 expectingSentenceStart: context.expectingSentenceStart,
-                caretIsInsideWord: context.caretIsInsideWord
+                caretIsInsideWord: context.caretIsInsideWord,
+                role: context.role,
+                hasValue: context.hasValue,
+                hasCaret: context.hasCaret
             )
             return
         }
@@ -277,7 +280,10 @@ final class EventTapController {
             logFocusSync(
                 source: "paste",
                 expectingSentenceStart: pasteContext.expectingSentenceStart,
-                caretIsInsideWord: pasteContext.caretIsInsideWord
+                caretIsInsideWord: pasteContext.caretIsInsideWord,
+                role: context.role,
+                hasValue: context.hasValue,
+                hasCaret: context.hasCaret
             )
             return
         }
@@ -288,9 +294,12 @@ final class EventTapController {
             recentText: context.recentTextPrefix
         )
         logFocusSync(
-            source: "unknown",
+            source: context.source,
             expectingSentenceStart: context.expectingSentenceStart,
-            caretIsInsideWord: context.caretIsInsideWord
+            caretIsInsideWord: context.caretIsInsideWord,
+            role: context.role,
+            hasValue: context.hasValue,
+            hasCaret: context.hasCaret
         )
     }
 
@@ -310,10 +319,17 @@ final class EventTapController {
         return String(pasted.suffix(Self.pastePrefixLimit))
     }
 
-    private func logFocusSync(source: String, expectingSentenceStart: Bool, caretIsInsideWord: Bool) {
+    private func logFocusSync(
+        source: String,
+        expectingSentenceStart: Bool,
+        caretIsInsideWord: Bool,
+        role: String?,
+        hasValue: Bool,
+        hasCaret: Bool
+    ) {
         guard canWriteDebugLog() else { return }
         DebugLog.append(
-            "sync source=\(source) start=\(expectingSentenceStart) insideWord=\(caretIsInsideWord)"
+            "sync source=\(source) start=\(expectingSentenceStart) insideWord=\(caretIsInsideWord) role=\(role ?? "unknown") hasValue=\(hasValue) hasCaret=\(hasCaret)"
         )
     }
 }
