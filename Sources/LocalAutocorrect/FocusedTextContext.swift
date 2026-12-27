@@ -17,6 +17,10 @@ enum FocusedTextContext {
         let value: String?
         /// `nil` when AX could not read the caret. UTF-16 offset.
         let caretUTF16: Int?
+        let description: String?
+        let title: String?
+        let domIdentifier: String?
+        let domClasses: [String]
     }
 
     /// Caret context used to restore engine state after a click, arrow, or app switch.
@@ -111,7 +115,11 @@ enum FocusedTextContext {
             role: role,
             subrole: stringAttribute(kAXSubroleAttribute, from: element),
             value: value,
-            caretUTF16: caretLocation(of: element)
+            caretUTF16: caretLocation(of: element),
+            description: stringAttribute(kAXDescriptionAttribute, from: element),
+            title: stringAttribute(kAXTitleAttribute, from: element),
+            domIdentifier: stringAttribute("AXDOMIdentifier", from: element),
+            domClasses: domClassList(from: element)
         )
     }
 
@@ -154,6 +162,30 @@ enum FocusedTextContext {
         let status = AXUIElementCopyAttributeValue(element, attribute as CFString, &valueObject)
         guard status == .success else { return nil }
         return valueObject as? String
+    }
+
+    /// Chromium may expose `AXDOMClassList` as `[String]` or as a space/comma-separated string.
+    private static func domClassList(from element: AXUIElement) -> [String] {
+        var valueObject: AnyObject?
+        let status = AXUIElementCopyAttributeValue(
+            element,
+            "AXDOMClassList" as CFString,
+            &valueObject
+        )
+        guard status == .success, let valueObject else { return [] }
+        if let classes = valueObject as? [String] {
+            return classes
+        }
+        if let classes = valueObject as? [Any] {
+            return classes.compactMap { $0 as? String }
+        }
+        if let raw = valueObject as? String {
+            return raw
+                .split { $0.isWhitespace || $0 == "," }
+                .map(String.init)
+                .filter { !$0.isEmpty }
+        }
+        return []
     }
 
     private static func caretLocation(of element: AXUIElement) -> Int? {

@@ -6,18 +6,40 @@ public enum FocusedInputPolicy {
     public static let searchFieldSubrole = "AXSearchField"
     public static let comboBoxRole = "AXComboBox"
 
+    /// DOM class tokens that identify embedded terminal inputs (xterm.js, Ghostty, Cove).
+    private static let terminalClassNeedles = [
+        "xterm-helper-textarea",
+        "cove-ghostty-input",
+        "xterm",
+        "ghostty",
+        "terminal-input",
+    ]
+
     /// Skip when either the frontmost app or the focused element's owner is excluded,
-    /// or when the focused control is a search field / autocomplete combo box.
+    /// when the focused control is a search field / autocomplete combo box, or when
+    /// the focused control is an embedded terminal inside an Electron/IDE app.
     public static func shouldSkipAutocorrect(
         frontmostBundleID: String?,
         focusedBundleID: String?,
         role: String?,
         subrole: String?,
-        exclusions: AppExclusionList
+        exclusions: AppExclusionList,
+        description: String? = nil,
+        title: String? = nil,
+        domIdentifier: String? = nil,
+        domClasses: [String] = []
     ) -> Bool {
         if exclusions.contains(frontmostBundleID) { return true }
         if exclusions.contains(focusedBundleID) { return true }
         if isInlineAutocompleteField(role: role, subrole: subrole) { return true }
+        if isEmbeddedTerminalField(
+            description: description,
+            title: title,
+            domIdentifier: domIdentifier,
+            domClasses: domClasses
+        ) {
+            return true
+        }
         return false
     }
 
@@ -25,6 +47,36 @@ public enum FocusedInputPolicy {
     public static func isInlineAutocompleteField(role: String?, subrole: String?) -> Bool {
         if subrole == searchFieldSubrole { return true }
         if role == comboBoxRole { return true }
+        return false
+    }
+
+    /// Integrated terminals in Electron/IDE apps expose a hidden textarea to Accessibility.
+    /// Chat and composer fields (`Message`, `Ask anything`, `Prompt`, `Chat input`) stay unmatched.
+    public static func isEmbeddedTerminalField(
+        description: String?,
+        title: String?,
+        domIdentifier: String?,
+        domClasses: [String]
+    ) -> Bool {
+        for cssClass in domClasses {
+            let lowered = cssClass.lowercased()
+            if terminalClassNeedles.contains(where: { lowered == $0 || lowered.contains($0) }) {
+                return true
+            }
+        }
+
+        if let identifier = domIdentifier?.lowercased(), !identifier.isEmpty {
+            if identifier.contains("xterm")
+                || identifier.contains("ghostty")
+                || identifier.contains("terminal-input")
+            {
+                return true
+            }
+        }
+
+        if isTerminalLabel(description) || isTerminalLabel(title) {
+            return true
+        }
         return false
     }
 
@@ -37,5 +89,15 @@ public enum FocusedInputPolicy {
             return focusedBundleID
         }
         return frontmostBundleID
+    }
+
+    private static func isTerminalLabel(_ value: String?) -> Bool {
+        guard let value else { return false }
+        let lowered = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !lowered.isEmpty else { return false }
+        if lowered == "terminal" || lowered == "terminal input" { return true }
+        if lowered.hasPrefix("terminal ") { return true }
+        if lowered.hasSuffix(" terminal") || lowered.hasSuffix(" terminal input") { return true }
+        return false
     }
 }
