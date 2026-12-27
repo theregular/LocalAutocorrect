@@ -5,15 +5,20 @@ import TypingIntelligence
 final class StatusItemController: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
     private let settingsStore: SettingsStore
+    private let polishCoordinator: PolishCoordinator
     private let onToggleEnabled: () -> Void
     private let onRequestAccessibility: () -> Void
+    private var statusTitle: String?
+    private var modelLoaded = false
 
     init(
         settingsStore: SettingsStore,
+        polishCoordinator: PolishCoordinator,
         onToggleEnabled: @escaping () -> Void,
         onRequestAccessibility: @escaping () -> Void
     ) {
         self.settingsStore = settingsStore
+        self.polishCoordinator = polishCoordinator
         self.onToggleEnabled = onToggleEnabled
         self.onRequestAccessibility = onRequestAccessibility
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -22,11 +27,27 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
+        polishCoordinator.onStatusChange = { [weak self] title in
+            self?.statusTitle = title
+            self?.refreshIcon()
+        }
+        polishCoordinator.onModelStateChange = { [weak self] in
+            self?.refreshModelLoadedFlag()
+        }
         refreshIcon()
+        refreshModelLoadedFlag()
     }
 
     func refreshIcon() {
         guard let button = statusItem.button else { return }
+        if let statusTitle, !statusTitle.isEmpty {
+            button.image = nil
+            button.imagePosition = .noImage
+            button.title = statusTitle
+            button.toolTip = statusTitle
+            return
+        }
+        button.imagePosition = .imageOnly
         let symbol = settingsStore.isEnabled ? "textformat" : "textformat.slash"
         if let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "LocalAutocorrect")
             ?? NSImage(systemSymbolName: "textformat", accessibilityDescription: "LocalAutocorrect")
@@ -41,8 +62,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         button.toolTip = settingsStore.isEnabled ? "LocalAutocorrect is on" : "LocalAutocorrect is paused"
     }
 
+    func refreshModelLoadedFlag() {
+        Task { @MainActor in
+            modelLoaded = await polishCoordinator.isModelLoaded
+        }
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         settingsStore.reloadFromDisk()
+        refreshModelLoadedFlag()
         menu.removeAllItems()
 
         let enabledItem = NSMenuItem(
@@ -113,6 +141,27 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
         menu.addItem(.separator())
 
+        menu.addItem(toggleItem(
+            title: "One-Shot Polish (⌥⌘V)",
+            isOn: settingsStore.polishShortcutEnabled,
+            action: #selector(togglePolishShortcut)
+        ))
+
+        let modelMenuItem = NSMenuItem(title: "Model", action: nil, keyEquivalent: "")
+        modelMenuItem.submenu = makeModelMenu()
+        menu.addItem(modelMenuItem)
+
+        let unloadItem = NSMenuItem(
+            title: "Unload Loaded Model",
+            action: #selector(unloadLoadedModel),
+            keyEquivalent: ""
+        )
+        unloadItem.target = self
+        unloadItem.isEnabled = modelLoaded
+        menu.addItem(unloadItem)
+
+        menu.addItem(.separator())
+
         let addIgnore = NSMenuItem(
             title: "Add Word to Ignore List…",
             action: #selector(addIgnoredWord),
@@ -152,6 +201,32 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private func configureButton() {
         statusItem.button?.imagePosition = .imageOnly
+    }
+
+    private func makeModelMenu() -> NSMenu {
+        let submenu = NSMenu()
+        let models = polishCoordinator.discoveredModels()
+        let active = polishCoordinator.activeModel()
+
+        if models.isEmpty {
+            let empty = NSMenuItem(title: "No models available", action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+            submenu.addItem(empty)
+            return submenu
+        }
+
+        for model in models {
+            let item = NSMenuItem(
+                title: model.displayName,
+                action: #selector(selectModel(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.representedObject = model.id
+            item.state = (model.id == active?.id) ? .on : .off
+            submenu.addItem(item)
+        }
+        return submenu
     }
 
     private func toggleItem(title: String, isOn: Bool, action: Selector) -> NSMenuItem {
@@ -197,6 +272,23 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         var settings = settingsStore.typingSettings
         settings.fixDoubleCaps.toggle()
         settingsStore.typingSettings = settings
+    }
+
+    @objc private func togglePolishShortcut() {
+        settingsStore.setPolishShortcutEnabled(!settingsStore.polishShortcutEnabled)
+    }
+
+    @objc private func selectModel(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String,
+              let model = polishCoordinator.discoveredModels().first(where: { $0.id == id })
+        else {
+            return
+        }
+        polishCoordinator.selectModel(model)
+    }
+
+    @objc private func unloadLoadedModel() {
+        polishCoordinator.unloadLoadedModel()
     }
 
     @objc private func addIgnoredWord() {

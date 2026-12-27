@@ -9,24 +9,34 @@ public struct UserConfig: Codable, Equatable, Sendable {
     public var appliedDefaultExclusions: [String]
     /// When `true`, append rewrite / undo / reset lines to the local debug log.
     public var debugLogging: Bool
+    /// Folder name of the MLX model chosen in the menu. `nil` means auto-pick.
+    public var selectedModelID: String?
+    /// When `true`, Option+Command+V runs a one-shot local polish.
+    public var polishShortcutEnabled: Bool
 
     public init(
         excludedBundleIdentifiers: [String],
         ignoredWords: [String] = [],
         appliedDefaultExclusions: [String] = AppExclusionList.defaultExcluded.sorted(),
-        debugLogging: Bool = false
+        debugLogging: Bool = false,
+        selectedModelID: String? = nil,
+        polishShortcutEnabled: Bool = true
     ) {
         self.excludedBundleIdentifiers = excludedBundleIdentifiers
         self.ignoredWords = ignoredWords
         self.appliedDefaultExclusions = appliedDefaultExclusions
         self.debugLogging = debugLogging
+        self.selectedModelID = selectedModelID
+        self.polishShortcutEnabled = polishShortcutEnabled
     }
 
     public static let `default` = UserConfig(
         excludedBundleIdentifiers: AppExclusionList.defaultExcluded.sorted(),
         ignoredWords: [],
         appliedDefaultExclusions: AppExclusionList.defaultExcluded.sorted(),
-        debugLogging: false
+        debugLogging: false,
+        selectedModelID: nil,
+        polishShortcutEnabled: true
     )
 
     public func makeExclusionList() -> AppExclusionList {
@@ -49,7 +59,9 @@ public struct UserConfig: Codable, Equatable, Sendable {
             excludedBundleIdentifiers: merged.sorted(),
             ignoredWords: ignoredWords,
             appliedDefaultExclusions: previouslyApplied.union(currentDefaults).sorted(),
-            debugLogging: debugLogging
+            debugLogging: debugLogging,
+            selectedModelID: selectedModelID,
+            polishShortcutEnabled: polishShortcutEnabled
         )
     }
 
@@ -58,6 +70,8 @@ public struct UserConfig: Codable, Equatable, Sendable {
         case ignoredWords
         case appliedDefaultExclusions
         case debugLogging
+        case selectedModelID
+        case polishShortcutEnabled
     }
 
     public init(from decoder: Decoder) throws {
@@ -66,5 +80,7 @@ public struct UserConfig: Codable, Equatable, Sendable {
         ignoredWords = try container.decodeIfPresent([String].self, forKey: .ignoredWords) ?? []
         appliedDefaultExclusions = try container.decodeIfPresent([String].self, forKey: .appliedDefaultExclusions) ?? []
         debugLogging = try container.decodeIfPresent(Bool.self, forKey: .debugLogging) ?? false
+        selectedModelID = try container.decodeIfPresent(String.self, forKey: .selectedModelID)
+        polishShortcutEnabled = try container.decodeIfPresent(Bool.self, forKey: .polishShortcutEnabled) ?? true
     }
 }

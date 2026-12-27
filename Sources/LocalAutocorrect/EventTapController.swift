@@ -6,6 +6,7 @@ import TypingIntelligence
 final class EventTapController {
     private let engine: TypingEngine
     private let settingsStore: SettingsStore
+    private let polishCoordinator: PolishCoordinator
 
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -20,9 +21,10 @@ final class EventTapController {
     private static let pastePrefixLimit = 160
     private static let ansiVKeyCode: Int64 = 9
 
-    init(engine: TypingEngine, settingsStore: SettingsStore) {
+    init(engine: TypingEngine, settingsStore: SettingsStore, polishCoordinator: PolishCoordinator) {
         self.engine = engine
         self.settingsStore = settingsStore
+        self.polishCoordinator = polishCoordinator
     }
 
     deinit {
@@ -124,6 +126,14 @@ final class EventTapController {
 
         engine.settings = settingsStore.typingSettings
 
+        if shouldHandlePolishShortcut(event) {
+            scheduleFocusSync(reason: "polish shortcut")
+            DispatchQueue.main.async { [weak self] in
+                self?.polishCoordinator.requestPolish()
+            }
+            return nil
+        }
+
         switch KeyEventTranslator.translate(event) {
         case .ignore:
             return Unmanaged.passUnretained(event)
@@ -152,6 +162,22 @@ final class EventTapController {
                 return nil
             }
         }
+    }
+
+    /// Swallow Option+Command+V when polish is enabled and the focused field is eligible.
+    private func shouldHandlePolishShortcut(_ event: CGEvent) -> Bool {
+        guard settingsStore.polishShortcutEnabled else { return false }
+        let flags = event.flags
+        let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+        guard PolishShortcutPolicy.isPolishShortcut(
+            keyCode: keyCode,
+            command: flags.contains(.maskCommand),
+            alternate: flags.contains(.maskAlternate),
+            control: flags.contains(.maskControl)
+        ) else {
+            return false
+        }
+        return true
     }
 
     private func shouldBypass() -> Bool {

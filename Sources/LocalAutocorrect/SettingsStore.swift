@@ -20,6 +20,8 @@ final class SettingsStore {
     private(set) var exclusions: AppExclusionList
     private(set) var ignoredWords: [String]
     private(set) var debugLogging: Bool
+    var selectedModelID: String?
+    var polishShortcutEnabled: Bool
     private var appliedDefaultExclusions: [String]
 
     var isEnabled: Bool {
@@ -51,6 +53,8 @@ final class SettingsStore {
         self.exclusions = config.makeExclusionList()
         self.ignoredWords = config.ignoredWords
         self.debugLogging = config.debugLogging
+        self.selectedModelID = config.selectedModelID
+        self.polishShortcutEnabled = config.polishShortcutEnabled
         self.appliedDefaultExclusions = config.appliedDefaultExclusions
         if !fileManager.fileExists(atPath: configFileURL.path) || config != loaded {
             saveConfig()
@@ -90,6 +94,8 @@ final class SettingsStore {
         exclusions = config.makeExclusionList()
         ignoredWords = config.ignoredWords
         debugLogging = config.debugLogging
+        selectedModelID = config.selectedModelID
+        polishShortcutEnabled = config.polishShortcutEnabled
         appliedDefaultExclusions = config.appliedDefaultExclusions
         ignoreList?.replaceAll(ignoredWords)
         if config != loaded {
@@ -99,6 +105,16 @@ final class SettingsStore {
 
     func setDebugLogging(_ enabled: Bool) {
         debugLogging = enabled
+        saveConfig()
+    }
+
+    func setSelectedModelID(_ id: String?) {
+        selectedModelID = id
+        saveConfig()
+    }
+
+    func setPolishShortcutEnabled(_ enabled: Bool) {
+        polishShortcutEnabled = enabled
         saveConfig()
     }
 
@@ -128,7 +144,9 @@ final class SettingsStore {
             excludedBundleIdentifiers: exclusions.bundleIdentifiers.sorted(),
             ignoredWords: ignoredWords,
             appliedDefaultExclusions: appliedDefaultExclusions,
-            debugLogging: debugLogging
+            debugLogging: debugLogging,
+            selectedModelID: selectedModelID,
+            polishShortcutEnabled: polishShortcutEnabled
         )
         do {
             let directory = Self.supportDirectory(fileManager: fileManager)
@@ -160,7 +178,9 @@ final class SettingsStore {
                 excludedBundleIdentifiers: legacy.excludedBundleIdentifiers,
                 ignoredWords: [],
                 appliedDefaultExclusions: [],
-                debugLogging: false
+                debugLogging: false,
+                selectedModelID: nil,
+                polishShortcutEnabled: true
             )
         }
 

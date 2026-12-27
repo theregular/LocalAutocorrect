@@ -96,4 +96,42 @@ final class AppExclusionListTests: XCTestCase {
         let roundTrip = try JSONDecoder().decode(UserConfig.self, from: encoded)
         XCTAssertTrue(roundTrip.debugLogging)
     }
+
+    func testUserConfigDecodesWithoutPolishFields() throws {
+        let json = """
+        {"excludedBundleIdentifiers":["com.apple.Terminal"],"ignoredWords":["zid"]}
+        """.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(UserConfig.self, from: json)
+        XCTAssertNil(decoded.selectedModelID)
+        XCTAssertTrue(decoded.polishShortcutEnabled)
+    }
+
+    func testUserConfigRoundTripIncludesPolishFields() throws {
+        let config = UserConfig(
+            excludedBundleIdentifiers: ["com.apple.Terminal"],
+            ignoredWords: [],
+            selectedModelID: "Qwen3-4B-4bit",
+            polishShortcutEnabled: false
+        )
+        let data = try JSONEncoder().encode(config)
+        let decoded = try JSONDecoder().decode(UserConfig.self, from: data)
+        XCTAssertEqual(decoded.selectedModelID, "Qwen3-4B-4bit")
+        XCTAssertFalse(decoded.polishShortcutEnabled)
+        XCTAssertEqual(decoded, config)
+    }
+
+    func testMergingDefaultExclusionsPreservesPolishFields() {
+        let config = UserConfig(
+            excludedBundleIdentifiers: ["com.apple.Terminal"],
+            ignoredWords: [],
+            appliedDefaultExclusions: [],
+            debugLogging: true,
+            selectedModelID: "gemma-3-1b-it-4bit",
+            polishShortcutEnabled: false
+        )
+        let merged = config.mergingNewDefaultExclusions()
+        XCTAssertEqual(merged.selectedModelID, "gemma-3-1b-it-4bit")
+        XCTAssertFalse(merged.polishShortcutEnabled)
+        XCTAssertTrue(merged.debugLogging)
+    }
 }
