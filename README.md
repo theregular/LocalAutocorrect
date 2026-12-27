@@ -60,8 +60,7 @@ The menu shows whether permission is currently granted.
 - **Enable / Disable for [frontmost app]** — per-app exclusion for whatever is currently focused.
 - **Auto-Capitalise Sentences**, **Auto-Correct Spelling**, **Fix Double Caps**.
 - **One-Shot Polish (⌥⌘V)** — enable or disable the local MLX polish shortcut.
-- **Model** — lists installed MLX models from `~/Library/Caches/models/mlx-community/`, with a checkmark on the active model. If none are installed, the submenu shows **No models available**. Downloading models is a later change.
-- **Unload Loaded Model** — drops the in-memory MLX weights. Enabled only while a model is loaded. The engine also unloads after five idle minutes.
+- **Model** — lists installed MLX models from `~/Library/Caches/models/mlx-community/`, with a checkmark on the active model. If none are installed, the submenu shows **No models available**. Downloading models is a later change. The same submenu has **Keep Model Loaded** (on by default), **Auto-Unload After** (`5`, `10`, or `15` minutes, used only when keep-loaded is off), and **Unload Model**.
 - **Add Word to Ignore List…** and **Open Config File…**.
 - **Debug Logging** and **Open Debug Log…**. When logging is on, rewrite, undo, and reset lines go to `~/Library/Logs/LocalAutocorrect.log`. Excluded apps and secure fields are never logged.
 - **Quit**.
@@ -86,7 +85,7 @@ The live config is stored as JSON at:
 ~/Library/Application Support/LocalAutocorrect/config.json
 ```
 
-The file is created on first launch. Edit `excludedBundleIdentifiers`, `ignoredWords`, `debugLogging`, `selectedModelID`, or `polishShortcutEnabled` and reopen the menu (or relaunch). Bundle identifiers are matched case-insensitively. Words are added to `ignoredWords` only when you edit the file or use **Add Word to Ignore List…**. `debugLogging` defaults to `false` and is optional in older config files. `selectedModelID` is optional; when it is missing or no longer on disk, the first discovered model is used. `polishShortcutEnabled` defaults to `true`.
+The file is created on first launch. Edit `excludedBundleIdentifiers`, `ignoredWords`, `debugLogging`, `selectedModelID`, `polishShortcutEnabled`, `keepModelLoaded`, or `idleUnloadMinutes` and reopen the menu (or relaunch). Bundle identifiers are matched case-insensitively. Words are added to `ignoredWords` only when you edit the file or use **Add Word to Ignore List…**. `debugLogging` defaults to `false` and is optional in older config files. `selectedModelID` is optional; when it is missing or no longer on disk, the first discovered model is used. `polishShortcutEnabled` defaults to `true`. `keepModelLoaded` defaults to `true`, which keeps a loaded model in memory until you switch models or choose **Unload Model**. When `keepModelLoaded` is `false`, `idleUnloadMinutes` is `5`, `10`, or `15` and each polish run resets that sliding timer.
 
 On upgrade, newly introduced default exclusions are merged into an existing `config.json` once. `appliedDefaultExclusions` records which defaults have already been offered, so a bundle ID you later remove is not added back.
 

@@ -71,6 +71,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         settingsStore.reloadFromDisk()
+        polishCoordinator.applyMemoryPolicy()
         refreshModelLoadedFlag()
         menu.removeAllItems()
 
@@ -152,15 +153,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         modelMenuItem.submenu = makeModelMenu()
         menu.addItem(modelMenuItem)
 
-        let unloadItem = NSMenuItem(
-            title: "Unload Loaded Model",
-            action: #selector(unloadLoadedModel),
-            keyEquivalent: ""
-        )
-        unloadItem.target = self
-        unloadItem.isEnabled = modelLoaded
-        menu.addItem(unloadItem)
-
         menu.addItem(.separator())
 
         let addIgnore = NSMenuItem(
@@ -213,20 +205,52 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             let empty = NSMenuItem(title: "No models available", action: nil, keyEquivalent: "")
             empty.isEnabled = false
             submenu.addItem(empty)
-            return submenu
+        } else {
+            for model in models {
+                let item = NSMenuItem(
+                    title: model.displayName,
+                    action: #selector(selectModel(_:)),
+                    keyEquivalent: ""
+                )
+                item.target = self
+                item.representedObject = model.id
+                item.state = (model.id == active?.id) ? .on : .off
+                submenu.addItem(item)
+            }
         }
 
-        for model in models {
+        submenu.addItem(.separator())
+        submenu.addItem(toggleItem(
+            title: "Keep Model Loaded",
+            isOn: settingsStore.keepModelLoaded,
+            action: #selector(toggleKeepModelLoaded)
+        ))
+
+        let autoUnloadItem = NSMenuItem(title: "Auto-Unload After", action: nil, keyEquivalent: "")
+        let autoUnloadMenu = NSMenu()
+        for minutes in ModelMemoryPolicy.allowedIdleUnloadMinutes {
             let item = NSMenuItem(
-                title: model.displayName,
-                action: #selector(selectModel(_:)),
+                title: "\(minutes) Minutes",
+                action: #selector(selectIdleUnloadMinutes(_:)),
                 keyEquivalent: ""
             )
             item.target = self
-            item.representedObject = model.id
-            item.state = (model.id == active?.id) ? .on : .off
-            submenu.addItem(item)
+            item.representedObject = minutes
+            item.state = minutes == settingsStore.idleUnloadMinutes ? .on : .off
+            autoUnloadMenu.addItem(item)
         }
+        autoUnloadItem.submenu = autoUnloadMenu
+        autoUnloadItem.isEnabled = !settingsStore.keepModelLoaded
+        submenu.addItem(autoUnloadItem)
+
+        let unloadItem = NSMenuItem(
+            title: "Unload Model",
+            action: #selector(unloadLoadedModel),
+            keyEquivalent: ""
+        )
+        unloadItem.target = self
+        unloadItem.isEnabled = modelLoaded
+        submenu.addItem(unloadItem)
         return submenu
     }
 
@@ -286,6 +310,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             return
         }
         polishCoordinator.selectModel(model)
+    }
+
+    @objc private func toggleKeepModelLoaded() {
+        polishCoordinator.setKeepModelLoaded(!settingsStore.keepModelLoaded)
+    }
+
+    @objc private func selectIdleUnloadMinutes(_ sender: NSMenuItem) {
+        guard let minutes = sender.representedObject as? Int else { return }
+        polishCoordinator.setIdleUnloadMinutes(minutes)
     }
 
     @objc private func unloadLoadedModel() {

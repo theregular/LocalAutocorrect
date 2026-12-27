@@ -40,6 +40,25 @@ final class PolishCoordinator {
         }
     }
 
+    /// Re-read keep-loaded and idle-minute settings and start, restart, or cancel the idle timer.
+    func applyMemoryPolicy() {
+        let keepLoaded = settingsStore.keepModelLoaded
+        let minutes = settingsStore.idleUnloadMinutes
+        Task {
+            await engine.updateMemoryPolicy(keepModelLoaded: keepLoaded, idleUnloadMinutes: minutes)
+        }
+    }
+
+    func setKeepModelLoaded(_ enabled: Bool) {
+        settingsStore.setKeepModelLoaded(enabled)
+        applyMemoryPolicy()
+    }
+
+    func setIdleUnloadMinutes(_ minutes: Int) {
+        settingsStore.setIdleUnloadMinutes(minutes)
+        applyMemoryPolicy()
+    }
+
     func unloadLoadedModel() {
         Task {
             await engine.unload()
@@ -91,6 +110,10 @@ final class PolishCoordinator {
         }
 
         do {
+            await engine.updateMemoryPolicy(
+                keepModelLoaded: settingsStore.keepModelLoaded,
+                idleUnloadMinutes: settingsStore.idleUnloadMinutes
+            )
             let raw = try await engine.polish(target.text, model: model)
             onModelStateChange?()
             guard let polished = PolishOutputSanitizer.sanitize(original: target.text, output: raw) else {

@@ -13,6 +13,10 @@ public struct UserConfig: Codable, Equatable, Sendable {
     public var selectedModelID: String?
     /// When `true`, Option+Command+V runs a one-shot local polish.
     public var polishShortcutEnabled: Bool
+    /// When `true`, a loaded model stays in memory until switch, manual unload, or this flag is turned off.
+    public var keepModelLoaded: Bool
+    /// Sliding idle unload delay used only when `keepModelLoaded` is `false`. One of 5, 10, or 15.
+    public var idleUnloadMinutes: Int
 
     public init(
         excludedBundleIdentifiers: [String],
@@ -20,7 +24,9 @@ public struct UserConfig: Codable, Equatable, Sendable {
         appliedDefaultExclusions: [String] = AppExclusionList.defaultExcluded.sorted(),
         debugLogging: Bool = false,
         selectedModelID: String? = nil,
-        polishShortcutEnabled: Bool = true
+        polishShortcutEnabled: Bool = true,
+        keepModelLoaded: Bool = ModelMemoryPolicy.defaultKeepModelLoaded,
+        idleUnloadMinutes: Int = ModelMemoryPolicy.defaultIdleUnloadMinutes
     ) {
         self.excludedBundleIdentifiers = excludedBundleIdentifiers
         self.ignoredWords = ignoredWords
@@ -28,6 +34,8 @@ public struct UserConfig: Codable, Equatable, Sendable {
         self.debugLogging = debugLogging
         self.selectedModelID = selectedModelID
         self.polishShortcutEnabled = polishShortcutEnabled
+        self.keepModelLoaded = keepModelLoaded
+        self.idleUnloadMinutes = ModelMemoryPolicy.normalizedIdleUnloadMinutes(idleUnloadMinutes)
     }
 
     public static let `default` = UserConfig(
@@ -36,7 +44,9 @@ public struct UserConfig: Codable, Equatable, Sendable {
         appliedDefaultExclusions: AppExclusionList.defaultExcluded.sorted(),
         debugLogging: false,
         selectedModelID: nil,
-        polishShortcutEnabled: true
+        polishShortcutEnabled: true,
+        keepModelLoaded: ModelMemoryPolicy.defaultKeepModelLoaded,
+        idleUnloadMinutes: ModelMemoryPolicy.defaultIdleUnloadMinutes
     )
 
     public func makeExclusionList() -> AppExclusionList {
@@ -61,7 +71,9 @@ public struct UserConfig: Codable, Equatable, Sendable {
             appliedDefaultExclusions: previouslyApplied.union(currentDefaults).sorted(),
             debugLogging: debugLogging,
             selectedModelID: selectedModelID,
-            polishShortcutEnabled: polishShortcutEnabled
+            polishShortcutEnabled: polishShortcutEnabled,
+            keepModelLoaded: keepModelLoaded,
+            idleUnloadMinutes: idleUnloadMinutes
         )
     }
 
@@ -72,6 +84,8 @@ public struct UserConfig: Codable, Equatable, Sendable {
         case debugLogging
         case selectedModelID
         case polishShortcutEnabled
+        case keepModelLoaded
+        case idleUnloadMinutes
     }
 
     public init(from decoder: Decoder) throws {
@@ -82,5 +96,10 @@ public struct UserConfig: Codable, Equatable, Sendable {
         debugLogging = try container.decodeIfPresent(Bool.self, forKey: .debugLogging) ?? false
         selectedModelID = try container.decodeIfPresent(String.self, forKey: .selectedModelID)
         polishShortcutEnabled = try container.decodeIfPresent(Bool.self, forKey: .polishShortcutEnabled) ?? true
+        keepModelLoaded = try container.decodeIfPresent(Bool.self, forKey: .keepModelLoaded)
+            ?? ModelMemoryPolicy.defaultKeepModelLoaded
+        let decodedMinutes = try container.decodeIfPresent(Int.self, forKey: .idleUnloadMinutes)
+            ?? ModelMemoryPolicy.defaultIdleUnloadMinutes
+        idleUnloadMinutes = ModelMemoryPolicy.normalizedIdleUnloadMinutes(decodedMinutes)
     }
 }
