@@ -89,6 +89,7 @@ if xcode_is_active; then
     -destination "platform=macOS,arch=arm64" \
     -derivedDataPath "$DERIVED" \
     -skipPackagePluginValidation \
+    -skipMacroValidation \
     CODE_SIGNING_ALLOWED=NO \
     build
   BINARY="$(find_built_binary "$DERIVED")"
