@@ -17,7 +17,8 @@ enum FocusedTextContext {
         @convention(c) (AnyObject) -> Unmanaged<AnyObject>?
 
     private static let copyStartMarkerFromRange: AXTextMarkerRangeCopyStartMarkerFn? = {
-        guard let symbol = dlsym(RTLD_DEFAULT, "AXTextMarkerRangeCopyStartMarker") else {
+        // RTLD_DEFAULT is `#define RTLD_DEFAULT ((void *) -2)` and is not imported into Swift on macOS.
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "AXTextMarkerRangeCopyStartMarker") else {
             return nil
         }
         return unsafeBitCast(symbol, to: AXTextMarkerRangeCopyStartMarkerFn.self)
