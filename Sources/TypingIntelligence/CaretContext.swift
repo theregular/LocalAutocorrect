@@ -64,6 +64,28 @@ public enum CaretContext {
         )
     }
 
+    /// Evaluate a confirmed prefix obtained from the Text Marker API.
+    ///
+    /// An empty prefix is a known sentence start. This path is used only after
+    /// Accessibility confirmed the text before the caret; missing marker reads
+    /// must stay `unknown` and never call this with a guessed empty string.
+    public static func evaluate(prefixBeforeCaret: String) -> Evaluation {
+        if prefixBeforeCaret.isEmpty {
+            return Evaluation(
+                expectingSentenceStart: true,
+                caretIsInsideWord: false,
+                recentTextPrefix: "",
+                isKnown: true
+            )
+        }
+        return Evaluation(
+            expectingSentenceStart: SentenceContext.isSentenceStart(beforeCaret: prefixBeforeCaret),
+            caretIsInsideWord: WordHeuristics.prefixEndsInsideWord(prefixBeforeCaret),
+            recentTextPrefix: cappedPrefix(prefixBeforeCaret),
+            isKnown: true
+        )
+    }
+
     /// Evaluate a clipboard tail when Accessibility cannot read the field.
     public static func evaluate(pastedTail: String) -> Evaluation {
         Evaluation(
