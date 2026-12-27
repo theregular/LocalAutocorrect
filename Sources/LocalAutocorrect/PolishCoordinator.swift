@@ -91,10 +91,12 @@ final class PolishCoordinator {
         }
 
         do {
-            let polished = try await engine.polish(target.text, model: model)
+            let raw = try await engine.polish(target.text, model: model)
             onModelStateChange?()
-            guard let polished else {
-                log("polish skipped: sanitizer rejected model output")
+            guard let polished = PolishOutputSanitizer.sanitize(original: target.text, output: raw) else {
+                log(
+                    "polish skipped: sanitizer rejected model output (input \(target.text.count) chars, output \(raw.count) chars)"
+                )
                 showStatus("Polish skipped", restoreAfter: 1.5)
                 return
             }

@@ -6,6 +6,8 @@ public enum PolishOutputSanitizer {
     public static func sanitize(original: String, output: String) -> String? {
         var text = stripThinkTags(output)
         text = stripOuterFences(text, original: original)
+        text = stripEchoedMarkers(text, original: original)
+        text = stripCorrectionPreamble(text, original: original)
         text = stripOuterQuotes(text, original: original)
         text = restoreSurroundingNewlines(original: original, output: text)
 
@@ -48,6 +50,54 @@ public enum PolishOutputSanitizer {
             lines.removeLast()
         }
         return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Drop prompt markers when the model echoes them around an otherwise usable rewrite.
+    static func stripEchoedMarkers(_ output: String, original: String) -> String {
+        let trimmed = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let originalTrimmed = original.trimmingCharacters(in: .whitespacesAndNewlines)
+        let start = PolishPromptBuilder.textStartMarker
+        let end = PolishPromptBuilder.textEndMarker
+        guard !originalTrimmed.contains(start), !originalTrimmed.contains(end) else {
+            return trimmed
+        }
+        guard let startRange = trimmed.range(of: start, options: .backwards),
+              let endRange = trimmed.range(of: end, options: .backwards),
+              startRange.upperBound <= endRange.lowerBound
+        else {
+            return trimmed
+        }
+        let inner = trimmed[startRange.upperBound..<endRange.lowerBound]
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return inner.isEmpty ? trimmed : inner
+    }
+
+    /// Remove a short leading label such as "Here is the corrected text:" when the original did not start that way.
+    static func stripCorrectionPreamble(_ output: String, original: String) -> String {
+        let trimmed = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let originalTrimmed = original.trimmingCharacters(in: .whitespacesAndNewlines)
+        let prefixes = [
+            "here is the corrected text:",
+            "here's the corrected text:",
+            "here is the corrected version:",
+            "here's the corrected version:",
+            "here is the corrected text",
+            "here's the corrected text",
+            "corrected text:",
+            "corrected version:",
+        ]
+        let lower = trimmed.lowercased()
+        let originalLower = originalTrimmed.lowercased()
+        for prefix in prefixes {
+            guard lower.hasPrefix(prefix), !originalLower.hasPrefix(prefix) else { continue }
+            let rest = String(trimmed.dropFirst(prefix.count))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            // Only strip when a rewrite remains; a bare label is left for the divergence check.
+            if !rest.isEmpty {
+                return rest
+            }
+        }
+        return trimmed
     }
 
     static func stripOuterQuotes(_ output: String, original: String) -> String {

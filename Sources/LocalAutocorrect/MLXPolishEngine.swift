@@ -35,22 +35,24 @@ actor MLXPolishEngine {
     var isLoaded: Bool { container != nil }
     var currentModelID: String? { loadedModelID }
 
-    /// Generate a polished rewrite. Returns `nil` when the sanitizer rejects the output.
-    func polish(_ text: String, model: LocalModel) async throws -> String? {
+    /// Generate a raw polish rewrite. The caller sanitizes the model output.
+    func polish(_ text: String, model: LocalModel) async throws -> String {
         try await ensureLoaded(model)
         scheduleIdleUnload()
-        guard let container else { return nil }
+        guard let container else {
+            throw PolishEngineError.loadFailed("Model container is unavailable.")
+        }
 
         let maxTokens = max(64, min(2_048, text.count + 64))
+        // One user turn only: Gemma 2 and similar templates reject a system role.
         let session = ChatSession(
             container,
-            instructions: PolishPromptBuilder.systemInstructions,
             generateParameters: GenerateParameters(maxTokens: maxTokens, temperature: 0),
             additionalContext: ["enable_thinking": false]
         )
-        let raw = try await session.respond(to: text)
+        let raw = try await session.respond(to: PolishPromptBuilder.prompt(for: text))
         scheduleIdleUnload()
-        return PolishOutputSanitizer.sanitize(original: text, output: raw)
+        return raw
     }
 
     /// Drop the loaded container and return cached GPU buffers to the system.
