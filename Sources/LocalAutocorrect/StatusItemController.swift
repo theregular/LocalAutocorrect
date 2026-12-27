@@ -2,6 +2,7 @@ import AppKit
 import TypingIntelligence
 
 /// Menu-bar extra: enable/pause, permission status, per-app toggle, feature flags.
+@MainActor
 final class StatusItemController: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
     private let settingsStore: SettingsStore

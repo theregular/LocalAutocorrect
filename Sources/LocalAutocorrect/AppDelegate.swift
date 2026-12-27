@@ -1,6 +1,7 @@
 import AppKit
 import TypingIntelligence
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsStore: SettingsStore!
     private var engine: TypingEngine!
@@ -47,7 +48,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         startTapIfPossible()
         permissionTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            self?.startTapIfPossible()
+            Task { @MainActor in
+                self?.startTapIfPossible()
+            }
         }
     }
 

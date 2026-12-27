@@ -115,7 +115,9 @@ final class PolishCoordinator {
         onStatusChange?(text)
         guard let restoreAfter else { return }
         let work = DispatchWorkItem { [weak self] in
-            self?.onStatusChange?(nil)
+            Task { @MainActor in
+                self?.onStatusChange?(nil)
+            }
         }
         statusResetWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + restoreAfter, execute: work)
