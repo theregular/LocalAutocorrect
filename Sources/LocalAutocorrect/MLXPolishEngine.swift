@@ -36,7 +36,7 @@ actor MLXPolishEngine {
     var currentModelID: String? { loadedModelID }
 
     /// Generate a raw polish rewrite. The caller sanitizes the model output.
-    func polish(_ text: String, model: LocalModel) async throws -> String {
+    func polish(_ text: String, model: LocalModel, protectedTerms: [String] = []) async throws -> String {
         // A polish run is activity: hold the weights until generation finishes, then reapply the policy.
         cancelIdleUnload()
         try await ensureLoaded(model)
@@ -52,7 +52,9 @@ actor MLXPolishEngine {
             generateParameters: GenerateParameters(maxTokens: maxTokens, temperature: 0),
             additionalContext: ["enable_thinking": false]
         )
-        return try await session.respond(to: PolishPromptBuilder.prompt(for: text))
+        return try await session.respond(
+            to: PolishPromptBuilder.prompt(for: text, protectedTerms: protectedTerms)
+        )
     }
 
     /// Apply keep-loaded / sliding-timer settings. Starts or cancels the timer immediately when a model is loaded.

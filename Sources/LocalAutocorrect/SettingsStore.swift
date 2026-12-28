@@ -87,12 +87,22 @@ final class SettingsStore {
     }
 
     func addIgnoredWord(_ word: String) {
-        let trimmed = word.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        if !ignoredWords.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) {
-            ignoredWords.append(trimmed)
-            ignoredWords.sort { $0.lowercased() < $1.lowercased() }
-        }
+        _ = addIgnoredWords(from: word)
+    }
+
+    /// Parse comma-separated input, merge into `ignoredWords`, and refresh the live engine list.
+    @discardableResult
+    func addIgnoredWords(from input: String) -> [String] {
+        let parsed = PersonalDictionaryParser.parse(input)
+        guard !parsed.isEmpty else { return [] }
+        ignoredWords = PersonalDictionaryParser.merging(parsed, into: ignoredWords)
+        ignoreList?.replaceAll(ignoredWords)
+        saveConfig()
+        return parsed
+    }
+
+    func removeIgnoredWord(_ word: String) {
+        ignoredWords = PersonalDictionaryParser.removing(word, from: ignoredWords)
         ignoreList?.replaceAll(ignoredWords)
         saveConfig()
     }

@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var eventTap: EventTapController!
     private var statusItem: StatusItemController!
     private var polishCoordinator: PolishCoordinator!
+    private var dictionaryPanel: DictionaryPanelController!
     private var permissionTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -21,14 +22,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsStore.attach(ignoreList: engine.ignoreList)
         engine.reset(expectingSentenceStart: true)
         polishCoordinator = PolishCoordinator(settingsStore: settingsStore)
+        dictionaryPanel = DictionaryPanelController(settingsStore: settingsStore)
         eventTap = EventTapController(
             engine: engine,
             settingsStore: settingsStore,
-            polishCoordinator: polishCoordinator
+            polishCoordinator: polishCoordinator,
+            onDictionaryShortcut: { [weak self] in
+                self?.dictionaryPanel.toggle()
+            },
+            isHostUIActive: { [weak self] in
+                self?.dictionaryPanel.isVisible == true
+                    || NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+                    == Bundle.main.bundleIdentifier
+            }
         )
         statusItem = StatusItemController(
             settingsStore: settingsStore,
             polishCoordinator: polishCoordinator,
+            onOpenPersonalDictionary: { [weak self] in
+                self?.dictionaryPanel.show()
+            },
             onToggleEnabled: { [weak self] in
                 let context = FocusedTextContext.caretResetContext()
                 self?.engine.reset(

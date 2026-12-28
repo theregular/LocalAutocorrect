@@ -149,16 +149,43 @@ struct MenuBarPopoverView: View {
                 Spacer(minLength: 0)
             }
             .buttonStyle(.borderless)
-            Button("Add Word to Ignore List…") {
-                viewModel.performExternalAction(.addIgnoredWord)
+            Text(viewModel.personalDictionaryTitle)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Button {
+                viewModel.performExternalAction(.openPersonalDictionary)
+            } label: {
+                HStack {
+                    Text(MenuBarPopoverPresentation.addWordsTitle)
+                    Spacer(minLength: 8)
+                    Text(MenuBarPopoverPresentation.dictionaryShortcutHint)
+                        .foregroundStyle(.secondary)
+                }
             }
             .buttonStyle(.borderless)
+            if !viewModel.ignoredWords.isEmpty {
+                dictionaryPills
+            }
             Divider()
             Button("Quit LocalAutocorrect") {
                 viewModel.performExternalAction(.quit)
             }
             .buttonStyle(.borderless)
         }
+    }
+
+    private var dictionaryPills: some View {
+        ScrollView {
+            DictionaryChipFlowLayout(spacing: 6) {
+                ForEach(viewModel.ignoredWords, id: \.self) { word in
+                    DictionaryChip(word: word) {
+                        viewModel.removeIgnoredWord(word)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxHeight: MenuBarPopoverPresentation.dictionaryChipListMaxHeight)
     }
 
     private func popoverSection<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -231,5 +258,81 @@ struct MenuBarPopoverView: View {
             get: { viewModel.debugLogging },
             set: { viewModel.setDebugLogging($0) }
         )
+    }
+}
+
+private struct DictionaryChip: View {
+    let word: String
+    let onRemove: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(word)
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(1)
+            Button(action: onRemove) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.primary.opacity(isHovered ? 0.72 : 0.4))
+            }
+            .buttonStyle(.plain)
+            .help("Remove \(word)")
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(.primary.opacity(0.08), in: Capsule())
+        .onHover { isHovered = $0 }
+    }
+}
+
+/// Left-to-right wrapping layout for compact dictionary chips.
+private struct DictionaryChipFlowLayout: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(proposal: proposal, subviews: subviews).size
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache: inout ()
+    ) {
+        let result = arrange(proposal: proposal, subviews: subviews)
+        for (index, origin) in result.origins.enumerated() {
+            subviews[index].place(
+                at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
+                proposal: .unspecified
+            )
+        }
+    }
+
+    private func arrange(
+        proposal: ProposedViewSize,
+        subviews: Subviews
+    ) -> (origins: [CGPoint], size: CGSize) {
+        let maxWidth = proposal.width ?? (MenuBarPopoverPresentation.preferredWidth - 44)
+        var origins: [CGPoint] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var usedWidth: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > maxWidth {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            origins.append(CGPoint(x: x, y: y))
+            rowHeight = max(rowHeight, size.height)
+            x += size.width + spacing
+            usedWidth = max(usedWidth, x - spacing)
+        }
+
+        return (origins, CGSize(width: max(usedWidth, maxWidth), height: y + rowHeight))
     }
 }

@@ -8,6 +8,8 @@ final class EventTapController {
     private let engine: TypingEngine
     private let settingsStore: SettingsStore
     private let polishCoordinator: PolishCoordinator
+    private let onDictionaryShortcut: () -> Void
+    private let isHostUIActive: () -> Bool
 
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -22,10 +24,18 @@ final class EventTapController {
     private static let pastePrefixLimit = 160
     private static let ansiVKeyCode: Int64 = 9
 
-    init(engine: TypingEngine, settingsStore: SettingsStore, polishCoordinator: PolishCoordinator) {
+    init(
+        engine: TypingEngine,
+        settingsStore: SettingsStore,
+        polishCoordinator: PolishCoordinator,
+        onDictionaryShortcut: @escaping () -> Void,
+        isHostUIActive: @escaping () -> Bool
+    ) {
         self.engine = engine
         self.settingsStore = settingsStore
         self.polishCoordinator = polishCoordinator
+        self.onDictionaryShortcut = onDictionaryShortcut
+        self.isHostUIActive = isHostUIActive
     }
 
     deinit {
@@ -121,6 +131,12 @@ final class EventTapController {
             return Unmanaged.passUnretained(event)
         }
 
+        if shouldHandleDictionaryShortcut(event) {
+            scheduleFocusSync(reason: "dictionary shortcut")
+            onDictionaryShortcut()
+            return nil
+        }
+
         if shouldBypass() {
             // Keep a pending sync so the first character after leaving a bypassed
             // app or field re-reads Accessibility instead of guessing sentence start.
@@ -170,6 +186,18 @@ final class EventTapController {
         }
     }
 
+    /// Swallow Option+Command+D and toggle the personal dictionary panel.
+    private func shouldHandleDictionaryShortcut(_ event: CGEvent) -> Bool {
+        let flags = event.flags
+        let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+        return DictionaryShortcutPolicy.isDictionaryShortcut(
+            keyCode: keyCode,
+            command: flags.contains(.maskCommand),
+            alternate: flags.contains(.maskAlternate),
+            control: flags.contains(.maskControl)
+        )
+    }
+
     /// Swallow Option+Command+V when polish is enabled and the focused field is eligible.
     private func shouldHandlePolishShortcut(_ event: CGEvent) -> Bool {
         guard settingsStore.polishShortcutEnabled else { return false }
@@ -187,6 +215,7 @@ final class EventTapController {
     }
 
     private func shouldBypass() -> Bool {
+        if isHostUIActive() { return true }
         if !settingsStore.isEnabled { return true }
         if SecureInput.isEnabled { return true }
 

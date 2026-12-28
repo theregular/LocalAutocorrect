@@ -7,10 +7,13 @@ import Foundation
 /// unit-tested on Linux.
 public enum MenuBarPopoverPresentation {
     public static let preferredWidth: Double = 300
+    public static let dictionaryShortcutHint = "⌥⌘D"
+    public static let addWordsTitle = "Add Words…"
+    public static let dictionaryChipListMaxHeight: Double = 110
 
     /// Actions that leave the popover, open another window, or quit.
     public enum ExternalAction: String, Equatable, Sendable, CaseIterable {
-        case addIgnoredWord
+        case openPersonalDictionary
         case openConfigFile
         case openDebugLog
         case openAccessibilitySettings
@@ -30,6 +33,7 @@ public enum MenuBarPopoverPresentation {
         case selectIdleUnloadMinutes
         case unloadModel
         case toggleDebugLogging
+        case removeDictionaryWord
     }
 
     public static func statusLine(
@@ -81,6 +85,10 @@ public enum MenuBarPopoverPresentation {
 
     public static func idleUnloadLabel(minutes: Int) -> String {
         "\(ModelMemoryPolicy.normalizedIdleUnloadMinutes(minutes))m"
+    }
+
+    public static func personalDictionaryTitle(count: Int) -> String {
+        "Personal Dictionary (\(max(0, count)))"
     }
 
     /// Destructive and external actions close the popover; toggles and model rows do not.

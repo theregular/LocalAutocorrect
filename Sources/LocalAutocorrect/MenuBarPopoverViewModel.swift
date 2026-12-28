@@ -23,6 +23,8 @@ final class MenuBarPopoverViewModel {
     var currentAppName = "Current App"
     var currentAppBundleID: String?
     var currentAppExcluded = false
+    var ignoredWordCount = 0
+    var ignoredWords: [String] = []
     var models: [LocalModel] = []
     var activeModelID: String?
     var modelLoaded = false
@@ -54,6 +56,10 @@ final class MenuBarPopoverViewModel {
 
     var exclusionToggleTitle: String {
         MenuBarPopoverPresentation.exclusionToggleTitle(appName: currentAppName)
+    }
+
+    var personalDictionaryTitle: String {
+        MenuBarPopoverPresentation.personalDictionaryTitle(count: ignoredWordCount)
     }
 
     var autoUnloadPickerEnabled: Bool {
@@ -88,6 +94,8 @@ final class MenuBarPopoverViewModel {
         debugLogging = settingsStore.debugLogging
         keepModelLoaded = settingsStore.keepModelLoaded
         idleUnloadMinutes = settingsStore.idleUnloadMinutes
+        ignoredWordCount = settingsStore.ignoredWords.count
+        ignoredWords = settingsStore.ignoredWords
         accessibilityGranted = AccessibilityPermission.isGranted
         models = polishCoordinator.discoveredModels()
         activeModelID = polishCoordinator.activeModel()?.id
@@ -178,6 +186,12 @@ final class MenuBarPopoverViewModel {
     func setDebugLogging(_ enabled: Bool) {
         settingsStore.setDebugLogging(enabled)
         debugLogging = enabled
+    }
+
+    func removeIgnoredWord(_ word: String) {
+        settingsStore.removeIgnoredWord(word)
+        ignoredWords = settingsStore.ignoredWords
+        ignoredWordCount = ignoredWords.count
     }
 
     func performExternalAction(_ action: MenuBarPopoverPresentation.ExternalAction) {

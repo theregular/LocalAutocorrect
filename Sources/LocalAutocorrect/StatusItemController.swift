@@ -10,6 +10,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let polishCoordinator: PolishCoordinator
     private let onToggleEnabled: () -> Void
     private let onRequestAccessibility: () -> Void
+    private let onOpenPersonalDictionary: () -> Void
     private let viewModel: MenuBarPopoverViewModel
     private let popover = NSPopover()
     private var statusTitle: String?
@@ -20,11 +21,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     init(
         settingsStore: SettingsStore,
         polishCoordinator: PolishCoordinator,
+        onOpenPersonalDictionary: @escaping () -> Void,
         onToggleEnabled: @escaping () -> Void,
         onRequestAccessibility: @escaping () -> Void
     ) {
         self.settingsStore = settingsStore
         self.polishCoordinator = polishCoordinator
+        self.onOpenPersonalDictionary = onOpenPersonalDictionary
         self.onToggleEnabled = onToggleEnabled
         self.onRequestAccessibility = onRequestAccessibility
         self.viewModel = MenuBarPopoverViewModel(
@@ -210,8 +213,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             closePopover()
         }
         switch action {
-        case .addIgnoredWord:
-            addIgnoredWord()
+        case .openPersonalDictionary:
+            onOpenPersonalDictionary()
         case .openConfigFile:
             settingsStore.openConfigFile()
         case .openDebugLog:
@@ -220,21 +223,6 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             onRequestAccessibility()
         case .quit:
             NSApp.terminate(nil)
-        }
-    }
-
-    private func addIgnoredWord() {
-        let alert = NSAlert()
-        alert.messageText = "Ignore a word"
-        alert.informativeText = "This word will be left unchanged. The ignore list is never updated automatically."
-        alert.addButton(withTitle: "Add")
-        alert.addButton(withTitle: "Cancel")
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-        field.placeholderString = "zid"
-        alert.accessoryView = field
-        NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn {
-            settingsStore.addIgnoredWord(field.stringValue)
         }
     }
 }
