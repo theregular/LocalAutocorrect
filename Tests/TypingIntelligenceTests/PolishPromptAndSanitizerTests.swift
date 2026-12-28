@@ -17,6 +17,12 @@ final class PolishPromptAndSanitizerTests: XCTestCase {
         XCTAssertTrue(prompt.contains(PolishPromptBuilder.textEndMarker))
         XCTAssertTrue(PolishPromptBuilder.systemInstructions.contains("no commentary"))
         XCTAssertTrue(PolishPromptBuilder.userMessage(for: "hello").contains("hello"))
+        XCTAssertFalse(prompt.contains("protected terms"))
+        XCTAssertNil(PolishPromptBuilder.protectedTermsInstruction([]))
+        XCTAssertEqual(
+            PolishPromptBuilder.prompt(for: "teh cat sat"),
+            PolishPromptBuilder.prompt(for: "teh cat sat", protectedTerms: [])
+        )
         let start = prompt.range(of: PolishPromptBuilder.textStartMarker)
         let end = prompt.range(of: PolishPromptBuilder.textEndMarker)
         XCTAssertNotNil(start)
@@ -25,6 +31,23 @@ final class PolishPromptAndSanitizerTests: XCTestCase {
             XCTAssertTrue(start.upperBound < end.lowerBound)
             XCTAssertTrue(prompt[start.upperBound..<end.lowerBound].contains("teh cat sat"))
         }
+    }
+
+    func testPromptIncludesProtectedTermsWhenTheDictionaryIsNonEmpty() {
+        let prompt = PolishPromptBuilder.prompt(
+            for: "please ping Qwen about pensi",
+            protectedTerms: ["pensi", "zid", "certd", "Qwen"]
+        )
+        XCTAssertTrue(
+            prompt.contains(
+                "Never alter, respell, or change the capitalisation of these protected terms: pensi, zid, certd, Qwen."
+            )
+        )
+        XCTAssertTrue(prompt.contains("please ping Qwen about pensi"))
+        XCTAssertEqual(
+            PolishPromptBuilder.protectedTermsInstruction(["Qwen", "qwen", " pensi "]),
+            "Never alter, respell, or change the capitalisation of these protected terms: Qwen, pensi."
+        )
     }
 
     func testCorrectionPreambleIsStrippedWhenOriginalDidNotUseIt() {

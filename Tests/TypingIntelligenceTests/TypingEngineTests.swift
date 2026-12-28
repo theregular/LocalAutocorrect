@@ -331,6 +331,18 @@ final class TypingEngineTests: XCTestCase {
         XCTAssertEqual(engine.handle(.character(" ")), .passThrough)
     }
 
+    func testMergedPersonalDictionaryStillMatchesDifferentCasing() {
+        let (engine, _) = makeEngine(corrections: ["qwen": "when", "pensi": "pencil"])
+        engine.ignoreList.replaceAll(
+            PersonalDictionaryParser.merging(["Qwen", "pensi"], into: [])
+        )
+        TypingHarness.type(engine, "qwen")
+        XCTAssertEqual(engine.handle(.character(" ")), .passThrough)
+        TypingHarness.type(engine, "PENSI")
+        XCTAssertEqual(engine.handle(.character(" ")), .passThrough)
+        XCTAssertEqual(engine.ignoreList.allWords, ["pensi", "qwen"])
+    }
+
     func testUndoThenBackspaceRestoresWordSoTailIsNotSpellcheckedAlone() {
         let (engine, _) = makeEngine(corrections: [
             "dellta": "delta",

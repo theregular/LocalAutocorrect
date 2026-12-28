@@ -122,4 +122,18 @@ final class MenuBarPopoverPresentationTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(MenuBarPopoverPresentation.preferredWidth, 280)
         XCTAssertLessThanOrEqual(MenuBarPopoverPresentation.preferredWidth, 310)
     }
+
+    func testPersonalDictionaryTitleIncludesTheSavedWordCount() {
+        XCTAssertEqual(
+            MenuBarPopoverPresentation.personalDictionaryTitle(count: 4),
+            "Personal Dictionary (4)"
+        )
+        XCTAssertEqual(
+            MenuBarPopoverPresentation.personalDictionaryTitle(count: 0),
+            "Personal Dictionary (0)"
+        )
+        XCTAssertEqual(MenuBarPopoverPresentation.dictionaryShortcutHint, "⌥⌘D")
+        XCTAssertEqual(MenuBarPopoverPresentation.addedWordsConfirmation(count: 1), "Added 1 word")
+        XCTAssertEqual(MenuBarPopoverPresentation.addedWordsConfirmation(count: 3), "Added 3 words")
+    }
 }

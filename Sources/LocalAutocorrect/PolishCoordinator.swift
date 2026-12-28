@@ -114,7 +114,11 @@ final class PolishCoordinator {
                 keepModelLoaded: settingsStore.keepModelLoaded,
                 idleUnloadMinutes: settingsStore.idleUnloadMinutes
             )
-            let raw = try await engine.polish(target.text, model: model)
+            let raw = try await engine.polish(
+                target.text,
+                model: model,
+                protectedTerms: settingsStore.ignoredWords
+            )
             onModelStateChange?()
             guard let polished = PolishOutputSanitizer.sanitize(original: target.text, output: raw) else {
                 log(

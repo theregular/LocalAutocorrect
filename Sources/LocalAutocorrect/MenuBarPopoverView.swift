@@ -149,8 +149,15 @@ struct MenuBarPopoverView: View {
                 Spacer(minLength: 0)
             }
             .buttonStyle(.borderless)
-            Button("Add Word to Ignore List…") {
-                viewModel.performExternalAction(.addIgnoredWord)
+            Button {
+                viewModel.performExternalAction(.openPersonalDictionary)
+            } label: {
+                HStack {
+                    Text(viewModel.personalDictionaryTitle)
+                    Spacer(minLength: 8)
+                    Text(MenuBarPopoverPresentation.dictionaryShortcutHint)
+                        .foregroundStyle(.secondary)
+                }
             }
             .buttonStyle(.borderless)
             Divider()

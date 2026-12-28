@@ -26,10 +26,21 @@ public enum PolishPromptBuilder {
         """
     }
 
+    /// Instruction that keeps personal-dictionary terms unchanged during polish.
+    public static func protectedTermsInstruction(_ terms: [String]) -> String? {
+        let unique = PersonalDictionaryParser.parse(terms.joined(separator: ","))
+        guard !unique.isEmpty else { return nil }
+        return "Never alter, respell, or change the capitalisation of these protected terms: \(unique.joined(separator: ", "))."
+    }
+
     /// Single user-turn prompt for chat templates that cannot take a system role.
-    public static func prompt(for text: String) -> String {
-        """
-        \(systemInstructions)
+    public static func prompt(for text: String, protectedTerms: [String] = []) -> String {
+        var instructions = systemInstructions
+        if let protected = protectedTermsInstruction(protectedTerms) {
+            instructions += "\n" + protected
+        }
+        return """
+        \(instructions)
 
         \(userMessage(for: text))
         """
