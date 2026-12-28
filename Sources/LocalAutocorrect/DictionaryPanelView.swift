@@ -47,18 +47,32 @@ struct DictionaryPanelView: View {
     }
 
     private var searchBar: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
             Image(systemName: "text.book.closed")
-                .font(.system(size: 21, weight: .regular))
-                .foregroundStyle(Color.black.opacity(0.68))
-            TextField("Personal Dictionary", text: $viewModel.draft)
-                .textFieldStyle(.plain)
-                .font(.system(size: 22, weight: .regular))
-                .foregroundStyle(Color.black.opacity(0.86))
-                .focused($fieldFocused)
-                .onSubmit {
-                    viewModel.submit()
+                .font(.system(size: 24, weight: .medium))
+                .foregroundStyle(Color.black.opacity(0.62))
+                .blendMode(.plusDarker)
+                .shadow(color: .white.opacity(0.25), radius: 0, x: 0, y: 0.5)
+            ZStack(alignment: .leading) {
+                if viewModel.draft.isEmpty {
+                    Text("Personal Dictionary")
+                        .font(.system(size: 26, weight: .regular))
+                        .foregroundStyle(Color.black.opacity(0.56))
+                        .blendMode(.plusDarker)
+                        .shadow(color: .white.opacity(0.25), radius: 0, x: 0, y: 0.5)
+                        .allowsHitTesting(false)
                 }
+                TextField("", text: $viewModel.draft)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 26, weight: .regular))
+                    .foregroundStyle(Color.black.opacity(0.78))
+                    .blendMode(.plusDarker)
+                    .focused($fieldFocused)
+                    .accessibilityLabel("Personal Dictionary")
+                    .onSubmit {
+                        viewModel.submit()
+                    }
+            }
             if hasDraft {
                 Button {
                     viewModel.submit()
@@ -73,7 +87,7 @@ struct DictionaryPanelView: View {
                 .help("Add words")
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 22)
         .frame(height: DictionaryPanelLayout.barHeight)
     }
 }
@@ -99,7 +113,7 @@ private struct DictionaryVisualEffect: NSViewRepresentable {
 }
 
 enum DictionaryPanelLayout {
-    static let width: CGFloat = 632
-    static let barHeight: CGFloat = 54
-    static let cornerRadius: CGFloat = 27
+    static let width: CGFloat = 640
+    static let barHeight: CGFloat = 58
+    static let cornerRadius: CGFloat = 29
 }
