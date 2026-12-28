@@ -8,6 +8,8 @@ import Foundation
 public enum MenuBarPopoverPresentation {
     public static let preferredWidth: Double = 300
     public static let dictionaryShortcutHint = "⌥⌘D"
+    public static let addWordsTitle = "Add Words…"
+    public static let dictionaryChipListMaxHeight: Double = 110
 
     /// Actions that leave the popover, open another window, or quit.
     public enum ExternalAction: String, Equatable, Sendable, CaseIterable {
@@ -31,6 +33,7 @@ public enum MenuBarPopoverPresentation {
         case selectIdleUnloadMinutes
         case unloadModel
         case toggleDebugLogging
+        case removeDictionaryWord
     }
 
     public static func statusLine(
@@ -86,10 +89,6 @@ public enum MenuBarPopoverPresentation {
 
     public static func personalDictionaryTitle(count: Int) -> String {
         "Personal Dictionary (\(max(0, count)))"
-    }
-
-    public static func addedWordsConfirmation(count: Int) -> String {
-        count == 1 ? "Added 1 word" : "Added \(max(0, count)) words"
     }
 
     /// Destructive and external actions close the popover; toggles and model rows do not.

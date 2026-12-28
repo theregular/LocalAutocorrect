@@ -22,9 +22,6 @@ final class DictionaryPanelController: NSObject, NSWindowDelegate {
         viewModel.onDismiss = { [weak self] in
             self?.dismiss()
         }
-        viewModel.onLayoutChange = { [weak self] in
-            self?.resizeToFit()
-        }
     }
 
     func toggle() {
@@ -48,7 +45,7 @@ final class DictionaryPanelController: NSObject, NSWindowDelegate {
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(hosting?.view)
         installEventMonitors()
-        resizeToFit()
+        pinToBarSize(panel)
         DispatchQueue.main.async { [weak self] in
             self?.viewModel.focusRequestID += 1
         }
@@ -103,44 +100,13 @@ final class DictionaryPanelController: NSObject, NSWindowDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.delegate = self
         panel.animationBehavior = .utilityWindow
-        installChrome(on: panel, hostingView: hosting.view)
+        panel.contentViewController = hosting
+        clearBackground(of: hosting.view)
+        if let contentView = panel.contentView {
+            clearBackground(of: contentView)
+        }
         self.panel = panel
         return panel
-    }
-
-    /// Prefer native Liquid Glass on macOS 26 so the panel matches Spotlight.
-    private func installChrome(on panel: NSPanel, hostingView: NSView) {
-        #if compiler(>=6.2)
-        if #available(macOS 26.0, *) {
-            let glass = NSGlassEffectView()
-            glass.style = .regular
-            glass.cornerRadius = DictionaryPanelLayout.cornerRadius
-            glass.contentView = hostingView
-            panel.contentView = glass
-            clearBackground(of: glass)
-            return
-        }
-        #endif
-
-        let effect = NSVisualEffectView()
-        effect.material = .popover
-        effect.blendingMode = .behindWindow
-        effect.state = .active
-        effect.wantsLayer = true
-        effect.layer?.cornerRadius = DictionaryPanelLayout.cornerRadius
-        effect.layer?.cornerCurve = .continuous
-        effect.layer?.masksToBounds = true
-        effect.maskImage = Self.roundedMask(cornerRadius: DictionaryPanelLayout.cornerRadius)
-        effect.addSubview(hostingView)
-        hostingView.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            hostingView.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
-            hostingView.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
-            hostingView.topAnchor.constraint(equalTo: effect.topAnchor),
-            hostingView.bottomAnchor.constraint(equalTo: effect.bottomAnchor),
-        ])
-        panel.contentView = effect
-        clearBackground(of: effect)
     }
 
     private func clearBackground(of view: NSView) {
@@ -155,40 +121,16 @@ final class DictionaryPanelController: NSObject, NSWindowDelegate {
             ?? NSScreen.screens.first
         guard let screen else { return }
         let visible = screen.visibleFrame
-        let size = panel.frame.size
+        let size = NSSize(width: DictionaryPanelLayout.width, height: DictionaryPanelLayout.barHeight)
         let x = visible.midX - size.width / 2
         let topInset = visible.height * 0.18
         let y = visible.maxY - topInset - size.height
         panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
-    }
-
-    private func resizeToFit() {
-        guard let panel, let hosting else { return }
-        hosting.view.layoutSubtreeIfNeeded()
-        let fitting = hosting.view.fittingSize
-        let width = DictionaryPanelLayout.width
-        let height = max(DictionaryPanelLayout.barHeight, fitting.height)
-        var frame = panel.frame
-        let top = frame.maxY
-        frame.size = NSSize(width: width, height: height)
-        frame.origin.y = top - height
-        panel.setFrame(frame, display: true)
-        positionKeepingTop(panel)
         panel.invalidateShadow()
     }
 
-    private func positionKeepingTop(_ panel: NSPanel) {
-        let mouse = NSEvent.mouseLocation
-        let screen = panel.screen
-            ?? NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) }
-            ?? NSScreen.main
-        guard let screen else { return }
-        let visible = screen.visibleFrame
-        var frame = panel.frame
-        frame.origin.x = visible.midX - frame.width / 2
-        let topInset = visible.height * 0.18
-        frame.origin.y = visible.maxY - topInset - frame.height
-        panel.setFrame(frame, display: true)
+    private func pinToBarSize(_ panel: NSPanel) {
+        position(panel)
     }
 
     private func installEventMonitors() {
@@ -254,19 +196,6 @@ final class DictionaryPanelController: NSObject, NSWindowDelegate {
     private func isMouseInsidePanel(_ event: DictionaryMonitorEvent) -> Bool {
         guard let panel else { return false }
         return panel.frame.contains(NSPoint(x: event.mouseX, y: event.mouseY))
-    }
-
-    /// Stretchable rounded-rect mask so the fallback material keeps continuous Spotlight corners.
-    private static func roundedMask(cornerRadius radius: CGFloat) -> NSImage {
-        let edge = radius * 2 + 1
-        let image = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { rect in
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
-            return true
-        }
-        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
-        image.resizingMode = .stretch
-        return image
     }
 }
 

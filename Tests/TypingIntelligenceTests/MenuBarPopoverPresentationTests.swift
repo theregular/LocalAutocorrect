@@ -133,7 +133,7 @@ final class MenuBarPopoverPresentationTests: XCTestCase {
             "Personal Dictionary (0)"
         )
         XCTAssertEqual(MenuBarPopoverPresentation.dictionaryShortcutHint, "⌥⌘D")
-        XCTAssertEqual(MenuBarPopoverPresentation.addedWordsConfirmation(count: 1), "Added 1 word")
-        XCTAssertEqual(MenuBarPopoverPresentation.addedWordsConfirmation(count: 3), "Added 3 words")
+        XCTAssertEqual(MenuBarPopoverPresentation.addWordsTitle, "Add Words…")
+        XCTAssertEqual(MenuBarPopoverPresentation.dictionaryChipListMaxHeight, 110)
     }
 }

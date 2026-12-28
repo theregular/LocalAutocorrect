@@ -16,7 +16,7 @@ Everything stays on the Mac. As-you-type correction uses Apple's local `NSSpellC
 - If you press Backspace immediately after a correction, restores what you typed. The ignore list is never updated automatically.
 - Capitalises the first word of a fresh field, after Return/Enter, and after a click when Accessibility reports the caret at the start of the field or line.
 - Press **Option+Command+V** to polish the current selection, or the whole focused field when nothing is selected. The local MLX model may fix spelling, capitalisation, punctuation, and grammar. Personal-dictionary words are listed in the polish prompt so the model leaves their spelling and capitalisation unchanged. If no model is installed, the shortcut logs and shows a brief status and leaves the text unchanged.
-- Press **Option+Command+D**, or choose **Personal Dictionary** in the popover, to open a Spotlight-style panel. Type words separated by commas, press Return to save them, and click a pill to remove a word. Esc or an outside click dismisses the panel.
+- Press **Option+Command+D**, or choose **Add Words…** in the popover, to open a single-line Spotlight pill. Type words separated by commas and press Return to save them and dismiss the bar. Saved words appear as removable pills in the menu-bar popover. Esc or an outside click dismisses the bar.
 
 ## Requirements
 
@@ -56,7 +56,7 @@ The popover header shows whether permission is currently granted.
 
 ## Menu bar
 
-Click the menu-bar icon to open a Control Center-style popover. Toggles, model rows, and the auto-unload picker leave the panel open so you can change several settings in one visit. The panel closes when you click outside it, click the menu-bar icon again, or press Esc. **Open Accessibility Settings…**, **Personal Dictionary**, **Open Config**, **Open Log**, and **Quit LocalAutocorrect** close the panel first.
+Click the menu-bar icon to open a Control Center-style popover. Toggles, model rows, the auto-unload picker, and dictionary pill removal leave the panel open so you can change several settings in one visit. The panel closes when you click outside it, click the menu-bar icon again, or press Esc. **Open Accessibility Settings…**, **Add Words…**, **Open Config**, **Open Log**, and **Quit LocalAutocorrect** close the panel first.
 
 - **Enabled** — master switch.
 - Status pill: **Accessibility needed**, **Ready**, **Paused**, **Polishing…**, or the current polish status, plus whether the selected model is loaded.
@@ -65,7 +65,7 @@ Click the menu-bar icon to open a Control Center-style popover. Toggles, model r
 - **Exclude [frontmost app]** — per-app exclusion for whatever is currently focused.
 - **One-Shot Polish (⌥⌘V)** — enable or disable the local MLX polish shortcut.
 - **Polish (⌥⌘V) & Model** — lists installed MLX models from `~/Library/Caches/models/mlx-community/`, with a checkmark on the active model. If none are installed, the list shows **No models available**. Downloading models is a later change. The same section has **Keep Model Loaded** (on by default), **Auto-Unload After** (`5m` / `10m` / `15m`, used only when keep-loaded is off), and **Unload Model**.
-- **Personal Dictionary (N)** with shortcut hint **⌥⌘D**, plus **Open Config**.
+- **Personal Dictionary (N)** with **Add Words…** and shortcut hint **⌥⌘D**, plus removable saved-word pills and **Open Config**.
 - **Debug Logging** and **Open Log**. When logging is on, rewrite, undo, and reset lines go to `~/Library/Logs/LocalAutocorrect.log`. Excluded apps and secure fields are never logged.
 - **Quit LocalAutocorrect**.
 
