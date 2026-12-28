@@ -3,9 +3,11 @@ import CoreGraphics
 import TypingIntelligence
 
 /// Global session event tap that feeds keystrokes into `TypingEngine`.
+@MainActor
 final class EventTapController {
     private let engine: TypingEngine
     private let settingsStore: SettingsStore
+    private let polishCoordinator: PolishCoordinator
 
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -20,13 +22,17 @@ final class EventTapController {
     private static let pastePrefixLimit = 160
     private static let ansiVKeyCode: Int64 = 9
 
-    init(engine: TypingEngine, settingsStore: SettingsStore) {
+    init(engine: TypingEngine, settingsStore: SettingsStore, polishCoordinator: PolishCoordinator) {
         self.engine = engine
         self.settingsStore = settingsStore
+        self.polishCoordinator = polishCoordinator
     }
 
     deinit {
-        stop()
+        // AppDelegate owns the tap and releases it on the main thread.
+        MainActor.assumeIsolated {
+            stop()
+        }
     }
 
     /// Install the tap. Returns `false` when Accessibility permission is missing.
@@ -63,7 +69,9 @@ final class EventTapController {
         }
 
         watchdog = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
-            self?.reenableIfNeeded()
+            Task { @MainActor in
+                self?.reenableIfNeeded()
+            }
         }
 
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -124,6 +132,14 @@ final class EventTapController {
 
         engine.settings = settingsStore.typingSettings
 
+        if shouldHandlePolishShortcut(event) {
+            scheduleFocusSync(reason: "polish shortcut")
+            Task { @MainActor [weak self] in
+                self?.polishCoordinator.requestPolish()
+            }
+            return nil
+        }
+
         switch KeyEventTranslator.translate(event) {
         case .ignore:
             return Unmanaged.passUnretained(event)
@@ -154,6 +170,22 @@ final class EventTapController {
         }
     }
 
+    /// Swallow Option+Command+V when polish is enabled and the focused field is eligible.
+    private func shouldHandlePolishShortcut(_ event: CGEvent) -> Bool {
+        guard settingsStore.polishShortcutEnabled else { return false }
+        let flags = event.flags
+        let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+        guard PolishShortcutPolicy.isPolishShortcut(
+            keyCode: keyCode,
+            command: flags.contains(.maskCommand),
+            alternate: flags.contains(.maskAlternate),
+            control: flags.contains(.maskControl)
+        ) else {
+            return false
+        }
+        return true
+    }
+
     private func shouldBypass() -> Bool {
         if !settingsStore.isEnabled { return true }
         if SecureInput.isEnabled { return true }
@@ -178,14 +210,18 @@ final class EventTapController {
         CGEvent.tapEnable(tap: tap, enable: true)
     }
 
-    @objc private func frontmostAppDidChange(_ notification: Notification) {
-        let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            ?? NSWorkspace.shared.frontmostApplication
-        if let pid = app?.processIdentifier {
-            FocusedTextContext.enableManualAccessibilityIfNeeded(for: pid)
+    @objc nonisolated private func frontmostAppDidChange(_ notification: Notification) {
+        let activatedPID = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?
+            .processIdentifier
+        // NSWorkspace delivers activation notifications on the main thread.
+        MainActor.assumeIsolated {
+            let pid = activatedPID ?? NSWorkspace.shared.frontmostApplication?.processIdentifier
+            if let pid {
+                FocusedTextContext.enableManualAccessibilityIfNeeded(for: pid)
+            }
+            pendingPastePrefix = nil
+            scheduleFocusSync(reason: "focus change")
         }
-        pendingPastePrefix = nil
-        scheduleFocusSync(reason: "focus change")
     }
 
     /// Drop the typing buffer immediately. Focus and caret are still in flux.
@@ -345,5 +381,8 @@ private func eventTapCallback(
         return Unmanaged.passUnretained(event)
     }
     let controller = Unmanaged<EventTapController>.fromOpaque(userInfo).takeUnretainedValue()
-    return controller.handle(type: type, event: event)
+    // The tap is installed on the main run loop, so the callback is already on the main actor.
+    return MainActor.assumeIsolated {
+        controller.handle(type: type, event: event)
+    }
 }

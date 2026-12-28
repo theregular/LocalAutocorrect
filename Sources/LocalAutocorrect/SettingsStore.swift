@@ -20,6 +20,10 @@ final class SettingsStore {
     private(set) var exclusions: AppExclusionList
     private(set) var ignoredWords: [String]
     private(set) var debugLogging: Bool
+    var selectedModelID: String?
+    var polishShortcutEnabled: Bool
+    private(set) var keepModelLoaded: Bool
+    private(set) var idleUnloadMinutes: Int
     private var appliedDefaultExclusions: [String]
 
     var isEnabled: Bool {
@@ -33,13 +37,18 @@ final class SettingsStore {
                 autoCapitaliseSentences: bool(for: Key.autoCapitaliseSentences, default: true),
                 autoCorrectSpelling: bool(for: Key.autoCorrectSpelling, default: true),
                 fixDoubleCaps: bool(for: Key.fixDoubleCaps, default: true),
-                learnOnUndo: false
+                learnOnUndo: false,
+                keepModelLoaded: keepModelLoaded,
+                idleUnloadMinutes: idleUnloadMinutes
             )
         }
         set {
             defaults.set(newValue.autoCapitaliseSentences, forKey: Key.autoCapitaliseSentences)
             defaults.set(newValue.autoCorrectSpelling, forKey: Key.autoCorrectSpelling)
             defaults.set(newValue.fixDoubleCaps, forKey: Key.fixDoubleCaps)
+            keepModelLoaded = newValue.keepModelLoaded
+            idleUnloadMinutes = ModelMemoryPolicy.normalizedIdleUnloadMinutes(newValue.idleUnloadMinutes)
+            saveConfig()
         }
     }
 
@@ -51,6 +60,10 @@ final class SettingsStore {
         self.exclusions = config.makeExclusionList()
         self.ignoredWords = config.ignoredWords
         self.debugLogging = config.debugLogging
+        self.selectedModelID = config.selectedModelID
+        self.polishShortcutEnabled = config.polishShortcutEnabled
+        self.keepModelLoaded = config.keepModelLoaded
+        self.idleUnloadMinutes = config.idleUnloadMinutes
         self.appliedDefaultExclusions = config.appliedDefaultExclusions
         if !fileManager.fileExists(atPath: configFileURL.path) || config != loaded {
             saveConfig()
@@ -90,6 +103,10 @@ final class SettingsStore {
         exclusions = config.makeExclusionList()
         ignoredWords = config.ignoredWords
         debugLogging = config.debugLogging
+        selectedModelID = config.selectedModelID
+        polishShortcutEnabled = config.polishShortcutEnabled
+        keepModelLoaded = config.keepModelLoaded
+        idleUnloadMinutes = config.idleUnloadMinutes
         appliedDefaultExclusions = config.appliedDefaultExclusions
         ignoreList?.replaceAll(ignoredWords)
         if config != loaded {
@@ -99,6 +116,26 @@ final class SettingsStore {
 
     func setDebugLogging(_ enabled: Bool) {
         debugLogging = enabled
+        saveConfig()
+    }
+
+    func setSelectedModelID(_ id: String?) {
+        selectedModelID = id
+        saveConfig()
+    }
+
+    func setPolishShortcutEnabled(_ enabled: Bool) {
+        polishShortcutEnabled = enabled
+        saveConfig()
+    }
+
+    func setKeepModelLoaded(_ enabled: Bool) {
+        keepModelLoaded = enabled
+        saveConfig()
+    }
+
+    func setIdleUnloadMinutes(_ minutes: Int) {
+        idleUnloadMinutes = ModelMemoryPolicy.normalizedIdleUnloadMinutes(minutes)
         saveConfig()
     }
 
@@ -128,7 +165,11 @@ final class SettingsStore {
             excludedBundleIdentifiers: exclusions.bundleIdentifiers.sorted(),
             ignoredWords: ignoredWords,
             appliedDefaultExclusions: appliedDefaultExclusions,
-            debugLogging: debugLogging
+            debugLogging: debugLogging,
+            selectedModelID: selectedModelID,
+            polishShortcutEnabled: polishShortcutEnabled,
+            keepModelLoaded: keepModelLoaded,
+            idleUnloadMinutes: idleUnloadMinutes
         )
         do {
             let directory = Self.supportDirectory(fileManager: fileManager)
@@ -160,7 +201,11 @@ final class SettingsStore {
                 excludedBundleIdentifiers: legacy.excludedBundleIdentifiers,
                 ignoredWords: [],
                 appliedDefaultExclusions: [],
-                debugLogging: false
+                debugLogging: false,
+                selectedModelID: nil,
+                polishShortcutEnabled: true,
+                keepModelLoaded: ModelMemoryPolicy.defaultKeepModelLoaded,
+                idleUnloadMinutes: ModelMemoryPolicy.defaultIdleUnloadMinutes
             )
         }
 

@@ -124,6 +124,43 @@ enum FocusedTextContext {
         }
     }
 
+    /// Focused text element after Chromium descent / parent walk, if any.
+    static func focusedTextElement() -> AXUIElement? {
+        if let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier {
+            enableManualAccessibilityIfNeeded(for: pid)
+        }
+        guard let originallyFocused = focusedElement() else { return nil }
+
+        var element = originallyFocused
+        var role = stringAttribute(kAXRoleAttribute, from: element)
+        var value = stringAttribute(kAXValueAttribute, from: element)
+
+        var descent = 0
+        while value == nil,
+              descent < focusedDescentLimit,
+              role == "AXWebArea" || role == "AXGroup"
+        {
+            guard let nested = copyFocusedElement(from: element) else { break }
+            element = nested
+            role = stringAttribute(kAXRoleAttribute, from: element)
+            value = stringAttribute(kAXValueAttribute, from: element)
+            descent += 1
+        }
+
+        if value == nil || stringAttribute(kAXSelectedTextAttribute as String, from: element) == nil {
+            if let ancestor = enclosingTextElement(startingFrom: element),
+               !elementsEqual(ancestor, element)
+            {
+                element = ancestor
+            }
+        }
+        return element
+    }
+
+    static func stringAttribute(_ attribute: String, from element: AXUIElement) -> String? {
+        attributeObject(attribute, from: element) as? String
+    }
+
     static func readFocusSnapshot() -> FocusSnapshot? {
         if let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier {
             enableManualAccessibilityIfNeeded(for: pid)
@@ -313,10 +350,6 @@ enum FocusedTextContext {
         )
         guard stringStatus == .success else { return nil }
         return prefixStringObject as? String
-    }
-
-    private static func stringAttribute(_ attribute: String, from element: AXUIElement) -> String? {
-        attributeObject(attribute, from: element) as? String
     }
 
     private static func attributeObject(_ attribute: String, from element: AXUIElement) -> AnyObject? {

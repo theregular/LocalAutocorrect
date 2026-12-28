@@ -2,7 +2,7 @@
 
 A small, menu-bar-only macOS prototype that brings silent, as-you-type autocorrect and auto-capitalisation to apps where the native AppKit text system does not run — Chromium and Electron apps such as Chrome, Slack, ChatGPT, Claude, and Grok Bot.
 
-Everything stays on the Mac. The app uses Apple's local `NSSpellChecker` (`AppleSpell`) and a `CGEventTap`. There is no cloud service, no account, and no third-party dependency.
+Everything stays on the Mac. As-you-type correction uses Apple's local `NSSpellChecker` (`AppleSpell`) and a `CGEventTap`. Option+Command+V runs a one-shot local grammar polish with an installed MLX model. There is no cloud service and no account.
 
 ## What it does
 
@@ -15,12 +15,14 @@ Everything stays on the Mac. The app uses Apple's local `NSSpellChecker` (`Apple
 - Skips tokens that look like code, identifiers, paths, or URLs (`camelCase`, `snake_case`, digits, slashes, dots, `@`, all-caps acronyms).
 - If you press Backspace immediately after a correction, restores what you typed. The ignore list is never updated automatically.
 - Capitalises the first word of a fresh field, after Return/Enter, and after a click when Accessibility reports the caret at the start of the field or line.
+- Press **Option+Command+V** to polish the current selection, or the whole focused field when nothing is selected. The local MLX model may fix spelling, capitalisation, punctuation, and grammar. If no model is installed, the shortcut logs and shows a brief status and leaves the text unchanged.
 
 ## Requirements
 
-- macOS 13 or later
-- Xcode Command Line Tools (`swift`, `codesign`)
+- macOS 14 or later (MLX Swift)
+- Xcode (`xcodebuild` is required to compile MLX Metal shaders). Command Line Tools alone can still run `swift test`.
 - Accessibility permission (required for `CGEventTap`)
+- Optional: one or more MLX model folders in `~/Library/Caches/models/mlx-community/`. Each folder needs `config.json` and at least one `*.safetensors` file. This build never downloads models.
 
 ## Build and run
 
@@ -32,7 +34,7 @@ chmod +x scripts/build-app.sh
 open LocalAutocorrect.app
 ```
 
-`LSUIElement` is set in `Resources/Info.plist`, so the app appears only in the menu bar.
+`scripts/build-app.sh` uses `xcodebuild` when Xcode is active so `mlx.metallib` / `default.metallib` and MLX resource bundles are copied into the `.app`. `LSUIElement` is set in `Resources/Info.plist`, so the app appears only in the menu bar.
 
 To run the pure typing-intelligence tests (these also run on Linux if Swift is installed):
 
@@ -57,6 +59,8 @@ The menu shows whether permission is currently granted.
 - **Accessibility** status, plus a button that opens System Settings.
 - **Enable / Disable for [frontmost app]** — per-app exclusion for whatever is currently focused.
 - **Auto-Capitalise Sentences**, **Auto-Correct Spelling**, **Fix Double Caps**.
+- **One-Shot Polish (⌥⌘V)** — enable or disable the local MLX polish shortcut.
+- **Model** — lists installed MLX models from `~/Library/Caches/models/mlx-community/`, with a checkmark on the active model. If none are installed, the submenu shows **No models available**. Downloading models is a later change. The same submenu has **Keep Model Loaded** (on by default), **Auto-Unload After** (`5`, `10`, or `15` minutes, used only when keep-loaded is off), and **Unload Model**.
 - **Add Word to Ignore List…** and **Open Config File…**.
 - **Debug Logging** and **Open Debug Log…**. When logging is on, rewrite, undo, and reset lines go to `~/Library/Logs/LocalAutocorrect.log`. Excluded apps and secure fields are never logged.
 - **Quit**.
@@ -81,7 +85,7 @@ The live config is stored as JSON at:
 ~/Library/Application Support/LocalAutocorrect/config.json
 ```
 
-The file is created on first launch. Edit `excludedBundleIdentifiers`, `ignoredWords`, or `debugLogging` and reopen the menu (or relaunch). Bundle identifiers are matched case-insensitively. Words are added to `ignoredWords` only when you edit the file or use **Add Word to Ignore List…**. `debugLogging` defaults to `false` and is optional in older config files.
+The file is created on first launch. Edit `excludedBundleIdentifiers`, `ignoredWords`, `debugLogging`, `selectedModelID`, `polishShortcutEnabled`, `keepModelLoaded`, or `idleUnloadMinutes` and reopen the menu (or relaunch). Bundle identifiers are matched case-insensitively. Words are added to `ignoredWords` only when you edit the file or use **Add Word to Ignore List…**. `debugLogging` defaults to `false` and is optional in older config files. `selectedModelID` is optional; when it is missing or no longer on disk, the first discovered model is used. `polishShortcutEnabled` defaults to `true`. `keepModelLoaded` defaults to `true`, which keeps a loaded model in memory until you switch models or choose **Unload Model**. When `keepModelLoaded` is `false`, `idleUnloadMinutes` is `5`, `10`, or `15` and each polish run resets that sliding timer.
 
 On upgrade, newly introduced default exclusions are merged into an existing `config.json` once. `appliedDefaultExclusions` records which defaults have already been offered, so a bundle ID you later remove is not added back.
 
@@ -95,8 +99,8 @@ osascript -e 'id of app (path to frontmost application as text)'
 
 | Layer | Role |
 | --- | --- |
-| `Sources/TypingIntelligence` | Pure Swift engine: buffer, heuristics, capitalisation, undo. No AppKit. Unit-tested. |
-| `Sources/LocalAutocorrect` | macOS host: `CGEventTap`, `NSSpellChecker`, Secure Input, menu bar, text injection. |
+| `Sources/TypingIntelligence` | Pure Swift engine: buffer, heuristics, capitalisation, undo, model discovery, polish prompt/sanitizer. No AppKit. Unit-tested. |
+| `Sources/LocalAutocorrect` | macOS host: `CGEventTap`, `NSSpellChecker`, Secure Input, menu bar, text injection, local MLX polish. |
 | `Tests/TypingIntelligenceTests` | Deterministic tests with a mock spell checker. |
 
 Synthetic replacement events are stamped with `eventSourceUserData = 0x4C414352` (`LACR`) so the tap never re-processes its own backspaces and characters.
@@ -117,7 +121,7 @@ When `IsSecureEventInputEnabled()` is true — a password field or password mana
 
 ## Privacy
 
-- No network entitlement is requested and no network code is present.
+- No network entitlement is requested. One-shot polish loads weights only from a local model directory and never downloads a checkpoint.
 - Spell checking uses the on-device `NSSpellChecker` only.
 - The ignore list is user-managed in `config.json`. Backspace never adds words and never calls `learnWord`.
 - Exclusion settings stay in Application Support on this Mac.
