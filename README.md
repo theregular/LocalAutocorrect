@@ -47,23 +47,26 @@ swift test
 The event tap cannot see keystrokes until Accessibility is granted.
 
 1. Launch `LocalAutocorrect.app`. macOS may show the Accessibility prompt.
-2. If it does not, open the menu-bar icon and choose **Open Accessibility Settings…**.
+2. If it does not, open the menu-bar icon and choose **Open Accessibility Settings…**. The panel stays open while you change other settings, and closes when you click outside, click the menu-bar icon again, or press Esc.
 3. Enable **LocalAutocorrect** under **System Settings → Privacy & Security → Accessibility**.
 4. If the toggle was already on from an earlier unsigned build, turn it off and on again after rebuilding. `scripts/build-app.sh` signs with `CODESIGN_IDENTITY` if set, otherwise a local `LocalAutocorrect Dev` certificate when one exists, otherwise ad-hoc `-`. A stable identity keeps Accessibility permission across rebuilds.
 
-The menu shows whether permission is currently granted.
+The popover header shows whether permission is currently granted.
 
 ## Menu bar
 
-- **Enable / Pause** — master switch.
-- **Accessibility** status, plus a button that opens System Settings.
-- **Enable / Disable for [frontmost app]** — per-app exclusion for whatever is currently focused.
-- **Auto-Capitalise Sentences**, **Auto-Correct Spelling**, **Fix Double Caps**.
+Click the menu-bar icon to open a Control Center-style popover. Toggles, model rows, and the auto-unload picker leave the panel open so you can change several settings in one visit. The panel closes when you click outside it, click the menu-bar icon again, or press Esc. **Open Accessibility Settings…**, **Add Word to Ignore List…**, **Open Config**, **Open Log**, and **Quit LocalAutocorrect** close the panel first.
+
+- **Enabled** — master switch.
+- Status pill: **Accessibility needed**, **Ready**, **Paused**, **Polishing…**, or the current polish status, plus whether the selected model is loaded.
+- **Open Accessibility Settings…** when permission is missing.
+- **Auto-Capitalise**, **Autocorrect**, **Fix Double Caps**.
+- **Exclude [frontmost app]** — per-app exclusion for whatever is currently focused.
 - **One-Shot Polish (⌥⌘V)** — enable or disable the local MLX polish shortcut.
-- **Model** — lists installed MLX models from `~/Library/Caches/models/mlx-community/`, with a checkmark on the active model. If none are installed, the submenu shows **No models available**. Downloading models is a later change. The same submenu has **Keep Model Loaded** (on by default), **Auto-Unload After** (`5`, `10`, or `15` minutes, used only when keep-loaded is off), and **Unload Model**.
-- **Add Word to Ignore List…** and **Open Config File…**.
-- **Debug Logging** and **Open Debug Log…**. When logging is on, rewrite, undo, and reset lines go to `~/Library/Logs/LocalAutocorrect.log`. Excluded apps and secure fields are never logged.
-- **Quit**.
+- **Polish (⌥⌘V) & Model** — lists installed MLX models from `~/Library/Caches/models/mlx-community/`, with a checkmark on the active model. If none are installed, the list shows **No models available**. Downloading models is a later change. The same section has **Keep Model Loaded** (on by default), **Auto-Unload After** (`5m` / `10m` / `15m`, used only when keep-loaded is off), and **Unload Model**.
+- **Add Word to Ignore List…** and **Open Config**.
+- **Debug Logging** and **Open Log**. When logging is on, rewrite, undo, and reset lines go to `~/Library/Logs/LocalAutocorrect.log`. Excluded apps and secure fields are never logged.
+- **Quit LocalAutocorrect**.
 
 ## Excluded apps
 
@@ -85,7 +88,7 @@ The live config is stored as JSON at:
 ~/Library/Application Support/LocalAutocorrect/config.json
 ```
 
-The file is created on first launch. Edit `excludedBundleIdentifiers`, `ignoredWords`, `debugLogging`, `selectedModelID`, `polishShortcutEnabled`, `keepModelLoaded`, or `idleUnloadMinutes` and reopen the menu (or relaunch). Bundle identifiers are matched case-insensitively. Words are added to `ignoredWords` only when you edit the file or use **Add Word to Ignore List…**. `debugLogging` defaults to `false` and is optional in older config files. `selectedModelID` is optional; when it is missing or no longer on disk, the first discovered model is used. `polishShortcutEnabled` defaults to `true`. `keepModelLoaded` defaults to `true`, which keeps a loaded model in memory until you switch models or choose **Unload Model**. When `keepModelLoaded` is `false`, `idleUnloadMinutes` is `5`, `10`, or `15` and each polish run resets that sliding timer.
+The file is created on first launch. Edit `excludedBundleIdentifiers`, `ignoredWords`, `debugLogging`, `selectedModelID`, `polishShortcutEnabled`, `keepModelLoaded`, or `idleUnloadMinutes` and reopen the popover (or relaunch). Bundle identifiers are matched case-insensitively. Words are added to `ignoredWords` only when you edit the file or use **Add Word to Ignore List…**. `debugLogging` defaults to `false` and is optional in older config files. `selectedModelID` is optional; when it is missing or no longer on disk, the first discovered model is used. `polishShortcutEnabled` defaults to `true`. `keepModelLoaded` defaults to `true`, which keeps a loaded model in memory until you switch models or choose **Unload Model**. When `keepModelLoaded` is `false`, `idleUnloadMinutes` is `5`, `10`, or `15` and each polish run resets that sliding timer.
 
 On upgrade, newly introduced default exclusions are merged into an existing `config.json` once. `appliedDefaultExclusions` records which defaults have already been offered, so a bundle ID you later remove is not added back.
 
@@ -100,7 +103,7 @@ osascript -e 'id of app (path to frontmost application as text)'
 | Layer | Role |
 | --- | --- |
 | `Sources/TypingIntelligence` | Pure Swift engine: buffer, heuristics, capitalisation, undo, model discovery, polish prompt/sanitizer. No AppKit. Unit-tested. |
-| `Sources/LocalAutocorrect` | macOS host: `CGEventTap`, `NSSpellChecker`, Secure Input, menu bar, text injection, local MLX polish. |
+| `Sources/LocalAutocorrect` | macOS host: `CGEventTap`, `NSSpellChecker`, Secure Input, menu-bar popover, text injection, local MLX polish. |
 | `Tests/TypingIntelligenceTests` | Deterministic tests with a mock spell checker. |
 
 Synthetic replacement events are stamped with `eventSourceUserData = 0x4C414352` (`LACR`) so the tap never re-processes its own backspaces and characters.
@@ -116,7 +119,7 @@ When `IsSecureEventInputEnabled()` is true — a password field or password mana
 - **macOS may disable a slow tap.** The host re-enables the tap on timeout and on a short watchdog timer.
 - **Backspace counts characters, not UTF-16 units.** English corrections are fine; unusual grapheme clusters can be off by one delete.
 - **Real-word grammar errors are out of scope.** `AppleSpell` corrects non-words (`teh`), not `their`/`there`.
-- **Cursor and other IDEs are excluded by default** because silent replacement fights code. Use the per-app menu item if you want the prototype in a particular editor. Integrated terminal panes stay skipped even after that, because they expose an Accessibility textarea whose DOM class or description identifies the terminal.
+- **Cursor and other IDEs are excluded by default** because silent replacement fights code. Use the per-app exclusion toggle if you want the prototype in a particular editor. Integrated terminal panes stay skipped even after that, because they expose an Accessibility textarea whose DOM class or description identifies the terminal.
 - **This is a prototype.** It is meant to be audited and run locally, not shipped as a system-wide input method.
 
 ## Privacy

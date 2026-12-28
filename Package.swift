@@ -48,6 +48,7 @@ targets.append(
         path: "Sources/LocalAutocorrect",
         linkerSettings: [
             .linkedFramework("AppKit"),
+            .linkedFramework("SwiftUI"),
             .linkedFramework("CoreGraphics"),
             .linkedFramework("ApplicationServices"),
             .linkedFramework("Carbon"),
