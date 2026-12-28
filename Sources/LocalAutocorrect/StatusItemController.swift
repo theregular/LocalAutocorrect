@@ -134,9 +134,21 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         localEventMonitor = NSEvent.addLocalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown]
         ) { [weak self] event in
-            MainActor.assumeIsolated {
-                self?.handleLocalEvent(event) ?? event
+            // NSEvent is not Sendable. Snapshot the fields the main actor needs
+            // so the monitor closure does not send the event itself.
+            let snapshot = LocalMonitorEvent(
+                typeRawValue: event.type.rawValue,
+                keyCode: event.type == .keyDown ? event.keyCode : 0,
+                windowNumber: event.windowNumber,
+                locationX: event.locationInWindow.x,
+                locationY: event.locationInWindow.y,
+                mouseX: NSEvent.mouseLocation.x,
+                mouseY: NSEvent.mouseLocation.y
+            )
+            let shouldConsume = MainActor.assumeIsolated {
+                self?.shouldConsumeLocalEvent(snapshot) ?? false
             }
+            return shouldConsume ? nil : event
         }
         // LSUIElement apps often miss outside clicks, including empty desktop space.
         globalEventMonitor = NSEvent.addGlobalMonitorForEvents(
@@ -159,37 +171,38 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         }
     }
 
-    private func handleLocalEvent(_ event: NSEvent) -> NSEvent? {
-        guard popover.isShown else { return event }
-        if event.type == .keyDown, event.keyCode == 53 {
+    private func shouldConsumeLocalEvent(_ event: LocalMonitorEvent) -> Bool {
+        guard popover.isShown else { return false }
+        if event.typeRawValue == NSEvent.EventType.keyDown.rawValue, event.keyCode == 53 {
             closePopover()
-            return nil
+            return true
         }
-        if event.type == .leftMouseDown || event.type == .rightMouseDown || event.type == .otherMouseDown {
+        let type = NSEvent.EventType(rawValue: event.typeRawValue)
+        if type == .leftMouseDown || type == .rightMouseDown || type == .otherMouseDown {
             if isEventInsidePopover(event) || isEventInsideStatusItem(event) {
-                return event
+                return false
             }
             closePopover()
         }
-        return event
+        return false
     }
 
-    private func isEventInsidePopover(_ event: NSEvent) -> Bool {
+    private func isEventInsidePopover(_ event: LocalMonitorEvent) -> Bool {
         guard let popoverWindow = popover.contentViewController?.view.window else { return false }
-        if event.window === popoverWindow {
+        if event.windowNumber == popoverWindow.windowNumber {
             return true
         }
-        return popoverWindow.frame.contains(NSEvent.mouseLocation)
+        return popoverWindow.frame.contains(NSPoint(x: event.mouseX, y: event.mouseY))
     }
 
-    private func isEventInsideStatusItem(_ event: NSEvent) -> Bool {
+    private func isEventInsideStatusItem(_ event: LocalMonitorEvent) -> Bool {
         guard let button = statusItem.button, let buttonWindow = button.window else { return false }
-        if event.window === buttonWindow {
-            let location = button.convert(event.locationInWindow, from: nil)
+        if event.windowNumber == buttonWindow.windowNumber {
+            let location = button.convert(NSPoint(x: event.locationX, y: event.locationY), from: nil)
             return button.bounds.contains(location)
         }
         let buttonFrame = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        return buttonFrame.contains(NSEvent.mouseLocation)
+        return buttonFrame.contains(NSPoint(x: event.mouseX, y: event.mouseY))
     }
 
     private func handleExternalAction(_ action: MenuBarPopoverPresentation.ExternalAction) {
@@ -224,4 +237,15 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             settingsStore.addIgnoredWord(field.stringValue)
         }
     }
+}
+
+/// Sendable snapshot of a local `NSEvent` monitor callback.
+private struct LocalMonitorEvent: Sendable {
+    var typeRawValue: UInt
+    var keyCode: UInt16
+    var windowNumber: Int
+    var locationX: CGFloat
+    var locationY: CGFloat
+    var mouseX: CGFloat
+    var mouseY: CGFloat
 }
