@@ -51,7 +51,7 @@ struct DictionaryPanelView: View {
 
     private var searchBar: some View {
         HStack(spacing: 15) {
-            Image(systemName: "text.book.closed")
+            Image(systemName: "book")
                 .font(.system(size: 23, weight: .regular))
                 .frame(width: 24, height: 24)
                 .foregroundStyle(Color(white: 0.24).opacity(0.88))
