@@ -27,18 +27,21 @@ struct DictionaryPanelView: View {
             .background {
                 ZStack {
                     DictionaryVisualEffect()
-                    Color(white: 0.85, opacity: 0.62)
+                    Color(white: 0.80, opacity: 0.72)
                     LinearGradient(
-                        colors: [Color.white.opacity(0.22), .clear],
+                        stops: [
+                            .init(color: Color.white.opacity(0.16), location: 0),
+                            .init(color: .clear, location: 0.45)
+                        ],
                         startPoint: .top,
-                        endPoint: .center
+                        endPoint: .bottom
                     )
                 }
             }
             .clipShape(Capsule())
             .overlay(
                 Capsule()
-                    .strokeBorder(Color.white.opacity(0.65), lineWidth: 1.0)
+                    .strokeBorder(Color.white.opacity(0.75), lineWidth: 1.0)
             )
     }
 
@@ -47,26 +50,26 @@ struct DictionaryPanelView: View {
     }
 
     private var searchBar: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 15) {
             Image(systemName: "text.book.closed")
-                .font(.system(size: 24, weight: .medium))
-                .foregroundStyle(Color.black.opacity(0.62))
+                .font(.system(size: 23, weight: .regular))
+                .frame(width: 24, height: 24)
+                .foregroundStyle(Color(white: 0.24).opacity(0.88))
                 .blendMode(.plusDarker)
-                .shadow(color: .white.opacity(0.25), radius: 0, x: 0, y: 0.5)
+                .shadow(color: Color.white.opacity(0.32), radius: 0, x: 0, y: 0.5)
             ZStack(alignment: .leading) {
                 if viewModel.draft.isEmpty {
                     Text("Personal Dictionary")
                         .font(.system(size: 26, weight: .regular))
-                        .foregroundStyle(Color.black.opacity(0.56))
+                        .foregroundStyle(Color(white: 0.24).opacity(0.82))
                         .blendMode(.plusDarker)
-                        .shadow(color: .white.opacity(0.25), radius: 0, x: 0, y: 0.5)
+                        .shadow(color: Color.white.opacity(0.30), radius: 0, x: 0, y: 0.5)
                         .allowsHitTesting(false)
                 }
                 TextField("", text: $viewModel.draft)
                     .textFieldStyle(.plain)
                     .font(.system(size: 26, weight: .regular))
-                    .foregroundStyle(Color.black.opacity(0.78))
-                    .blendMode(.plusDarker)
+                    .foregroundStyle(Color(white: 0.14))
                     .focused($fieldFocused)
                     .accessibilityLabel("Personal Dictionary")
                     .onSubmit {
@@ -79,7 +82,7 @@ struct DictionaryPanelView: View {
                 } label: {
                     Image(systemName: "return")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.black.opacity(0.45))
+                        .foregroundStyle(Color(white: 0.24).opacity(0.72))
                         .frame(width: 22, height: 22)
                         .background(Color.black.opacity(0.08), in: Circle())
                 }
@@ -87,7 +90,7 @@ struct DictionaryPanelView: View {
                 .help("Add words")
             }
         }
-        .padding(.horizontal, 22)
+        .padding(.horizontal, 20)
         .frame(height: DictionaryPanelLayout.barHeight)
     }
 }
@@ -114,6 +117,6 @@ private struct DictionaryVisualEffect: NSViewRepresentable {
 
 enum DictionaryPanelLayout {
     static let width: CGFloat = 640
-    static let barHeight: CGFloat = 58
-    static let cornerRadius: CGFloat = 29
+    static let barHeight: CGFloat = 56
+    static let cornerRadius: CGFloat = 28
 }
