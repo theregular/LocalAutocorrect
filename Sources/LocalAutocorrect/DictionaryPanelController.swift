@@ -39,6 +39,7 @@ final class DictionaryPanelController: NSObject, NSWindowDelegate {
         }
 
         let panel = ensurePanel()
+        panel.appearance = NSAppearance(named: .aqua)
         viewModel.prepareForShow()
         position(panel)
         NSApp.activate(ignoringOtherApps: true)
@@ -95,6 +96,7 @@ final class DictionaryPanelController: NSObject, NSWindowDelegate {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
+        panel.appearance = NSAppearance(named: .aqua)
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
