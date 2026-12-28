@@ -79,10 +79,16 @@ final class DictionaryPanelController: NSObject, NSWindowDelegate {
 
         let hosting = NSHostingController(rootView: DictionaryPanelView(viewModel: viewModel))
         hosting.sizingOptions = [.preferredContentSize]
+        clearBackground(of: hosting.view)
         self.hosting = hosting
 
         let panel = DictionaryPanel(
-            contentRect: NSRect(x: 0, y: 0, width: DictionaryPanelLayout.width, height: 64),
+            contentRect: NSRect(
+                x: 0,
+                y: 0,
+                width: DictionaryPanelLayout.width,
+                height: DictionaryPanelLayout.barHeight
+            ),
             styleMask: [.borderless, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -96,10 +102,50 @@ final class DictionaryPanelController: NSObject, NSWindowDelegate {
         panel.isMovableByWindowBackground = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.delegate = self
-        panel.contentViewController = hosting
         panel.animationBehavior = .utilityWindow
+        installChrome(on: panel, hostingView: hosting.view)
         self.panel = panel
         return panel
+    }
+
+    /// Prefer native Liquid Glass on macOS 26 so the panel matches Spotlight.
+    private func installChrome(on panel: NSPanel, hostingView: NSView) {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView()
+            glass.style = .regular
+            glass.cornerRadius = DictionaryPanelLayout.cornerRadius
+            glass.contentView = hostingView
+            panel.contentView = glass
+            clearBackground(of: glass)
+            return
+        }
+        #endif
+
+        let effect = NSVisualEffectView()
+        effect.material = .popover
+        effect.blendingMode = .behindWindow
+        effect.state = .active
+        effect.wantsLayer = true
+        effect.layer?.cornerRadius = DictionaryPanelLayout.cornerRadius
+        effect.layer?.cornerCurve = .continuous
+        effect.layer?.masksToBounds = true
+        effect.maskImage = Self.roundedMask(cornerRadius: DictionaryPanelLayout.cornerRadius)
+        effect.addSubview(hostingView)
+        hostingView.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            hostingView.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
+            hostingView.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
+            hostingView.topAnchor.constraint(equalTo: effect.topAnchor),
+            hostingView.bottomAnchor.constraint(equalTo: effect.bottomAnchor),
+        ])
+        panel.contentView = effect
+        clearBackground(of: effect)
+    }
+
+    private func clearBackground(of view: NSView) {
+        view.wantsLayer = true
+        view.layer?.backgroundColor = NSColor.clear.cgColor
     }
 
     private func position(_ panel: NSPanel) {
@@ -121,13 +167,14 @@ final class DictionaryPanelController: NSObject, NSWindowDelegate {
         hosting.view.layoutSubtreeIfNeeded()
         let fitting = hosting.view.fittingSize
         let width = DictionaryPanelLayout.width
-        let height = max(56, fitting.height)
+        let height = max(DictionaryPanelLayout.barHeight, fitting.height)
         var frame = panel.frame
         let top = frame.maxY
         frame.size = NSSize(width: width, height: height)
         frame.origin.y = top - height
         panel.setFrame(frame, display: true)
         positionKeepingTop(panel)
+        panel.invalidateShadow()
     }
 
     private func positionKeepingTop(_ panel: NSPanel) {
@@ -207,6 +254,19 @@ final class DictionaryPanelController: NSObject, NSWindowDelegate {
     private func isMouseInsidePanel(_ event: DictionaryMonitorEvent) -> Bool {
         guard let panel else { return false }
         return panel.frame.contains(NSPoint(x: event.mouseX, y: event.mouseY))
+    }
+
+    /// Stretchable rounded-rect mask so the fallback material keeps continuous Spotlight corners.
+    private static func roundedMask(cornerRadius radius: CGFloat) -> NSImage {
+        let edge = radius * 2 + 1
+        let image = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        image.resizingMode = .stretch
+        return image
     }
 }
 

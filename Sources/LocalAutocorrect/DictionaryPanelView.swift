@@ -8,26 +8,23 @@ struct DictionaryPanelView: View {
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 0) {
             searchBar
-            if let confirmation = viewModel.confirmation {
-                Text(confirmation)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 6)
-            }
-            if !viewModel.words.isEmpty {
-                savedWords
+            if showsDetails {
+                Divider()
+                    .opacity(0.35)
+                details
             }
         }
-        .padding(12)
         .frame(width: DictionaryPanelLayout.width)
-        .background(DictionaryVisualEffect())
-        .clipShape(RoundedRectangle(cornerRadius: DictionaryPanelLayout.cornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: DictionaryPanelLayout.cornerRadius, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.6)
-        )
+        .background(Color.clear)
+        .clipShape(panelShape)
+        .overlay {
+            if DictionaryPanelLayout.showsFallbackRim {
+                panelShape
+                    .strokeBorder(Color.white.opacity(0.38), lineWidth: 0.75)
+            }
+        }
         .onAppear {
             fieldFocused = true
         }
@@ -39,31 +36,62 @@ struct DictionaryPanelView: View {
         }
     }
 
+    private var showsDetails: Bool {
+        viewModel.confirmation != nil || !viewModel.words.isEmpty
+    }
+
+    private var hasDraft: Bool {
+        !viewModel.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var panelShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: DictionaryPanelLayout.cornerRadius, style: .continuous)
+    }
+
     private var searchBar: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "character.book.closed")
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(width: 22)
-            TextField(
-                "Add words separated by commas (e.g. pensi, zid, Qwen)…",
-                text: $viewModel.draft
-            )
-            .textFieldStyle(.plain)
-            .font(.system(size: 18, weight: .regular))
-            .focused($fieldFocused)
-            .onSubmit {
-                viewModel.submit()
+        HStack(spacing: 12) {
+            Image(systemName: "text.book.closed")
+                .font(.system(size: 22, weight: .regular))
+                .foregroundStyle(.primary.opacity(0.72))
+            TextField("Personal Dictionary (comma-separated)", text: $viewModel.draft)
+                .textFieldStyle(.plain)
+                .font(.system(size: 22, weight: .regular))
+                .focused($fieldFocused)
+                .onSubmit {
+                    viewModel.submit()
+                }
+            if hasDraft {
+                Button {
+                    viewModel.submit()
+                } label: {
+                    Image(systemName: "return")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.primary.opacity(0.45))
+                        .frame(width: 22, height: 22)
+                        .background(.primary.opacity(0.08), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Add words")
             }
-            Text(viewModel.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Return" : "Add")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(.quaternary.opacity(0.7), in: Capsule())
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 20)
+        .frame(height: DictionaryPanelLayout.barHeight)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let confirmation = viewModel.confirmation {
+                Text(confirmation)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.primary.opacity(0.55))
+            }
+            if !viewModel.words.isEmpty {
+                savedWords
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 14)
     }
 
     private var savedWords: some View {
@@ -84,48 +112,43 @@ struct DictionaryPanelView: View {
 private struct DictionaryWordPill: View {
     let word: String
     let onRemove: () -> Void
+    @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 4) {
             Text(word)
-                .font(.caption.weight(.medium))
+                .font(.system(size: 12, weight: .medium))
                 .lineLimit(1)
             Button(action: onRemove) {
                 Image(systemName: "xmark")
                     .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary.opacity(isHovered ? 0.72 : 0.4))
             }
             .buttonStyle(.plain)
             .help("Remove \(word)")
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
-        .background(.quaternary.opacity(0.75), in: Capsule())
-    }
-}
-
-/// Native HUD vibrancy behind the SwiftUI content.
-private struct DictionaryVisualEffect: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .hudWindow
-        view.blendingMode = .behindWindow
-        view.state = .active
-        view.isEmphasized = true
-        return view
-    }
-
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
-        nsView.material = .hudWindow
-        nsView.blendingMode = .behindWindow
-        nsView.state = .active
+        .background(.primary.opacity(0.08), in: Capsule())
+        .onHover { isHovered = $0 }
     }
 }
 
 enum DictionaryPanelLayout {
-    static let width: CGFloat = 580
-    static let cornerRadius: CGFloat = 18
+    static let width: CGFloat = 640
+    static let barHeight: CGFloat = 58
+    static let cornerRadius: CGFloat = 29
     static let maxPillsHeight: CGFloat = 168
+    static let contentWidth: CGFloat = width - 40
+
+    static var showsFallbackRim: Bool {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            return false
+        }
+        #endif
+        return true
+    }
 }
 
 /// Left-to-right wrapping layout for compact dictionary pills.
@@ -155,7 +178,7 @@ private struct DictionaryFlowLayout: Layout {
         proposal: ProposedViewSize,
         subviews: Subviews
     ) -> (origins: [CGPoint], size: CGSize) {
-        let maxWidth = proposal.width ?? DictionaryPanelLayout.width
+        let maxWidth = proposal.width ?? DictionaryPanelLayout.contentWidth
         var origins: [CGPoint] = []
         var x: CGFloat = 0
         var y: CGFloat = 0
