@@ -76,6 +76,8 @@ By default the prototype stays out of:
 - Terminals and IDEs, so code is left alone: Kitty, Terminal, iTerm2, Cursor, VS Code, Xcode, and a few other common terminals.
 - Native Apple apps that already run system autocorrect: Notes, Mail, Messages, TextEdit, Safari.
 - Launchers and non-activating search panels: Spotlight, Raycast, Alfred, LaunchBar.
+- Remote desktop and VDI viewers, because keystrokes go to a machine Accessibility cannot inspect: Citrix Viewer / Workspace, Windows App, VMware and Omnissa Horizon, Parallels Client, Jump Desktop, RealVNC, Screen Sharing, TeamViewer, AnyDesk, RustDesk, Royal TSX, and XQuartz.
+- Bare FreeRDP clients launched from a terminal (`sdl-freerdp`, `xfreerdp`, and the FreeRDP 3 / Wayland names). Those processes have no bundle identifier, so they are matched by executable name.
 - Any focused `AXSearchField` or `AXComboBox`, including search bars whose inline autocomplete consumes Backspace.
 - Embedded terminal inputs inside Electron/IDE apps (xterm.js, Ghostty, Cove), even when the host app itself is not excluded. Chat and composer fields in those apps still get autocorrect.
 
@@ -91,7 +93,7 @@ The live config is stored as JSON at:
 
 The file is created on first launch. Edit `excludedBundleIdentifiers`, `ignoredWords`, `debugLogging`, `selectedModelID`, `polishShortcutEnabled`, `keepModelLoaded`, or `idleUnloadMinutes` and reopen the popover (or relaunch). Bundle identifiers are matched case-insensitively. Words are added to `ignoredWords` only when you edit the file or use the Personal Dictionary panel (**⌥⌘D**). Matching is case-insensitive; the file keeps the casing you typed. Adding or removing a word updates live autocorrect immediately. `debugLogging` defaults to `false` and is optional in older config files. `selectedModelID` is optional; when it is missing or no longer on disk, the first discovered model is used. `polishShortcutEnabled` defaults to `true`. `keepModelLoaded` defaults to `true`, which keeps a loaded model in memory until you switch models or choose **Unload Model**. When `keepModelLoaded` is `false`, `idleUnloadMinutes` is `5`, `10`, or `15` and each polish run resets that sliding timer.
 
-On upgrade, newly introduced default exclusions are merged into an existing `config.json` once. `appliedDefaultExclusions` records which defaults have already been offered, so a bundle ID you later remove is not added back.
+On upgrade, newly introduced default exclusions are merged into an existing `config.json` once. `appliedDefaultExclusions` records which defaults have already been offered, so a bundle ID you later remove is not added back. FreeRDP executable-name exclusions are applied at runtime and are not stored in `excludedBundleIdentifiers`.
 
 To print the frontmost app's identifier:
 
@@ -116,7 +118,7 @@ When `IsSecureEventInputEnabled()` is true — a password field or password mana
 - **Accessibility is mandatory.** Without it, `tapCreate` fails and nothing is corrected.
 - **Secure Input hides keys.** Password fields, some password managers, and `sudo` in Terminal stop delivery. The prototype pauses rather than guessing.
 - **Caret context after a click depends on Accessibility.** The prototype asks Chromium/Electron apps to enable `AXManualAccessibility`, then reads `AXFocusedUIElement`, `AXValue`, and `AXSelectedTextRange` on the first typed character after a click, arrow, or app switch, once focus has settled. Chromium often focuses an inner `AXGroup` or `AXStaticText`; the reader descends from `AXWebArea`/`AXGroup` and walks up to the enclosing `AXTextArea`/`AXTextField`. If `AXValue` or the caret is still missing, it falls back to Text Markers (`AXStartTextMarker`, `AXSelectedTextMarkerRange`) for a confirmed prefix. If that read fails, it does not guess sentence-start, and a `Cmd+V` clipboard tail is used only as a fallback. Typing `.` / `!` / `?` plus Space, or pressing Return, still starts a new sentence. Debug `sync` lines record `source`, `role`, `hasValue`, and `hasCaret` without logging field text.
-- **Some apps ignore synthetic events** or use custom text engines (games, remote desktop, certain Java/Qt views). Corrections may not land there.
+- **Some apps ignore synthetic events** or use custom text engines (games, certain Java/Qt views). Corrections may not land there. Remote desktop viewers are excluded by default so local rewrites never reach the remote session.
 - **macOS may disable a slow tap.** The host re-enables the tap on timeout and on a short watchdog timer.
 - **Backspace counts characters, not UTF-16 units.** English corrections are fine; unusual grapheme clusters can be off by one delete.
 - **Real-word grammar errors are out of scope.** `AppleSpell` corrects non-words (`teh`), not `their`/`there`.

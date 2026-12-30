@@ -104,15 +104,24 @@ final class MenuBarPopoverViewModel {
 
     func refreshFrontmostApp() {
         let frontmost = NSWorkspace.shared.frontmostApplication
-        let focusedBundleID = FocusedTextContext.readFocusSnapshot()?.bundleIdentifier
+        let focus = FocusedTextContext.readFocusSnapshot()
         let bundleID = FocusedInputPolicy.effectiveBundleIdentifier(
             frontmostBundleID: frontmost?.bundleIdentifier,
-            focusedBundleID: focusedBundleID
+            focusedBundleID: focus?.bundleIdentifier
         )
         currentAppBundleID = bundleID
         let focusedApp = bundleID.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0).first }
-        currentAppName = focusedApp?.localizedName ?? frontmost?.localizedName ?? "Current App"
-        currentAppExcluded = settingsStore.exclusions.contains(bundleID)
+        currentAppName = focusedApp?.localizedName
+            ?? frontmost?.localizedName
+            ?? focus?.executableName
+            ?? frontmost?.exclusionExecutableName
+            ?? "Current App"
+        currentAppExcluded = settingsStore.exclusions.contains(
+            AppIdentity(
+                bundleIdentifier: bundleID,
+                executableName: focus?.executableName ?? frontmost?.exclusionExecutableName
+            )
+        )
     }
 
     func refreshModelLoadedFlag() {

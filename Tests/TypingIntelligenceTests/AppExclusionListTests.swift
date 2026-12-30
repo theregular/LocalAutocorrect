@@ -21,6 +21,40 @@ final class AppExclusionListTests: XCTestCase {
         XCTAssertTrue(list.contains("at.obdev.LaunchBar"))
     }
 
+    func testDefaultExclusionsCoverRemoteDesktopViewers() {
+        let list = AppExclusionList.default
+        XCTAssertTrue(list.contains("com.citrix.receiver.icaviewer.mac"))
+        XCTAssertTrue(list.contains("com.citrix.receiver.nomas"))
+        XCTAssertTrue(list.contains("com.microsoft.rdc.macos"))
+        XCTAssertTrue(list.contains("com.vmware.horizon"))
+        XCTAssertTrue(list.contains("com.omnissa.horizon.client.mac"))
+        XCTAssertTrue(list.contains("com.omnissa.horizonapp"))
+        XCTAssertTrue(list.contains("com.2X.Client.Mac"))
+        XCTAssertTrue(list.contains("com.p5sys.jump.mac.viewer"))
+        XCTAssertTrue(list.contains("com.realvnc.vncviewer"))
+        XCTAssertTrue(list.contains("com.realvnc.rvncconnect"))
+        XCTAssertTrue(list.contains("com.apple.ScreenSharing"))
+        XCTAssertTrue(list.contains("com.teamviewer.TeamViewer"))
+        XCTAssertTrue(list.contains("com.philandro.anydesk"))
+        XCTAssertTrue(list.contains("com.carriez.rustdesk"))
+        XCTAssertTrue(list.contains("com.lemonmojo.RoyalTSX.App"))
+        XCTAssertTrue(list.contains("org.xquartz.X11"))
+        XCTAssertTrue(list.contains("org.macosforge.xquartz.X11"))
+        XCTAssertFalse(list.contains("com.parallels.desktop.console"))
+    }
+
+    func testNilBundleIdentifierMatchesFreeRDPExecutableNames() {
+        let list = AppExclusionList.default
+        XCTAssertFalse(list.contains(nil as String?))
+        XCTAssertTrue(list.contains(AppIdentity(bundleIdentifier: nil, executableName: "sdl-freerdp")))
+        XCTAssertTrue(list.contains(AppIdentity(bundleIdentifier: nil, executableName: "XFreeRDP")))
+        XCTAssertTrue(list.contains(AppIdentity(bundleIdentifier: nil, executableName: "/opt/homebrew/bin/sdl-freerdp3")))
+        XCTAssertTrue(list.contains(executableName: "xfreerdp3"))
+        XCTAssertTrue(list.contains(executableName: "wlfreerdp"))
+        XCTAssertFalse(list.contains(AppIdentity(bundleIdentifier: nil, executableName: "zsh")))
+        XCTAssertFalse(list.contains(AppIdentity(bundleIdentifier: "com.google.Chrome", executableName: "Google Chrome")))
+    }
+
     func testChromiumAndElectronTargetsAreNotExcludedByDefault() {
         let list = AppExclusionList.default
         XCTAssertFalse(list.contains("com.google.Chrome"))
@@ -74,6 +108,36 @@ final class AppExclusionListTests: XCTestCase {
         }
         let mergedAgain = removedSpotlight.mergingNewDefaultExclusions()
         XCTAssertFalse(mergedAgain.makeExclusionList().contains("com.apple.Spotlight"))
+        XCTAssertTrue(merged.makeExclusionList().contains("com.citrix.receiver.icaviewer.mac"))
+    }
+
+    func testExistingConfigMergesRemoteDesktopDefaultsOnce() {
+        let previousDefaults = AppExclusionList.defaultExcluded
+            .subtracting(AppExclusionList.remoteDesktopDefaultExcluded)
+        let config = UserConfig(
+            excludedBundleIdentifiers: previousDefaults.sorted(),
+            ignoredWords: [],
+            appliedDefaultExclusions: previousDefaults.sorted()
+        )
+
+        let merged = config.mergingNewDefaultExclusions()
+        XCTAssertTrue(merged.makeExclusionList().contains("com.citrix.receiver.icaviewer.mac"))
+        XCTAssertTrue(merged.makeExclusionList().contains("com.microsoft.rdc.macos"))
+        XCTAssertTrue(merged.makeExclusionList().contains("com.apple.ScreenSharing"))
+        XCTAssertTrue(merged.makeExclusionList().contains("com.apple.Terminal"))
+        XCTAssertTrue(
+            merged.makeExclusionList().contains(
+                AppIdentity(bundleIdentifier: nil, executableName: "sdl-freerdp")
+            )
+        )
+
+        var removedCitrix = merged
+        removedCitrix.excludedBundleIdentifiers.removeAll {
+            $0.caseInsensitiveCompare("com.citrix.receiver.icaviewer.mac") == .orderedSame
+        }
+        let mergedAgain = removedCitrix.mergingNewDefaultExclusions()
+        XCTAssertFalse(mergedAgain.makeExclusionList().contains("com.citrix.receiver.icaviewer.mac"))
+        XCTAssertTrue(mergedAgain.makeExclusionList().contains("com.microsoft.rdc.macos"))
     }
 
     func testUserConfigDecodesWithoutDebugLogging() throws {
