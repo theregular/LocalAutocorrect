@@ -50,7 +50,10 @@ public struct UserConfig: Codable, Equatable, Sendable {
     )
 
     public func makeExclusionList() -> AppExclusionList {
-        AppExclusionList(bundleIdentifiers: Set(excludedBundleIdentifiers))
+        AppExclusionList(
+            bundleIdentifiers: Set(excludedBundleIdentifiers),
+            executableNames: AppExclusionList.defaultExcludedExecutableNames
+        )
     }
 
     /// Add newly introduced defaults unless this config has already been offered them.

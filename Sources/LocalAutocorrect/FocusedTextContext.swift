@@ -26,6 +26,7 @@ enum FocusedTextContext {
 
     struct FocusSnapshot {
         let bundleIdentifier: String?
+        let executableName: String?
         let role: String?
         let subrole: String?
         /// `nil` when AX could not read the field contents.
@@ -214,15 +215,21 @@ enum FocusedTextContext {
 
         var pid: pid_t = 0
         let bundleIdentifier: String?
-        if AXUIElementGetPid(element, &pid) == .success {
-            bundleIdentifier = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+        let executableName: String?
+        if AXUIElementGetPid(element, &pid) == .success,
+           let running = NSRunningApplication(processIdentifier: pid)
+        {
+            bundleIdentifier = running.bundleIdentifier
+            executableName = running.exclusionExecutableName
         } else {
             bundleIdentifier = nil
+            executableName = nil
         }
 
         let merged = mergedMetadata(collectedMetadata)
         return FocusSnapshot(
             bundleIdentifier: bundleIdentifier,
+            executableName: executableName,
             role: role,
             subrole: stringAttribute(kAXSubroleAttribute, from: element),
             value: value,

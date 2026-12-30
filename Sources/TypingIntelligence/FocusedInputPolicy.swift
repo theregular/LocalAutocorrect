@@ -27,10 +27,26 @@ public enum FocusedInputPolicy {
         description: String? = nil,
         title: String? = nil,
         domIdentifier: String? = nil,
-        domClasses: [String] = []
+        domClasses: [String] = [],
+        frontmostExecutableName: String? = nil,
+        focusedExecutableName: String? = nil
     ) -> Bool {
-        if exclusions.contains(frontmostBundleID) { return true }
-        if exclusions.contains(focusedBundleID) { return true }
+        if exclusions.contains(
+            AppIdentity(
+                bundleIdentifier: frontmostBundleID,
+                executableName: frontmostExecutableName
+            )
+        ) {
+            return true
+        }
+        if exclusions.contains(
+            AppIdentity(
+                bundleIdentifier: focusedBundleID,
+                executableName: focusedExecutableName
+            )
+        ) {
+            return true
+        }
         if isInlineAutocompleteField(role: role, subrole: subrole) { return true }
         if isEmbeddedTerminalField(
             description: description,

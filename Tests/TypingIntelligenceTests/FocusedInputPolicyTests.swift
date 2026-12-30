@@ -222,6 +222,49 @@ final class FocusedInputPolicyTests: XCTestCase {
         )
     }
 
+    func testFreeRDPExecutableIsSkippedWhenBundleIdentifierIsNil() {
+        let skipFrontmost = FocusedInputPolicy.shouldSkipAutocorrect(
+            frontmostBundleID: nil,
+            focusedBundleID: nil,
+            role: "AXWindow",
+            subrole: nil,
+            exclusions: .default,
+            frontmostExecutableName: "sdl-freerdp"
+        )
+        XCTAssertTrue(skipFrontmost)
+
+        let skipFocused = FocusedInputPolicy.shouldSkipAutocorrect(
+            frontmostBundleID: "com.google.Chrome",
+            focusedBundleID: nil,
+            role: "AXWindow",
+            subrole: nil,
+            exclusions: .default,
+            focusedExecutableName: "xfreerdp"
+        )
+        XCTAssertTrue(skipFocused)
+
+        let ordinaryNil = FocusedInputPolicy.shouldSkipAutocorrect(
+            frontmostBundleID: nil,
+            focusedBundleID: nil,
+            role: "AXTextArea",
+            subrole: nil,
+            exclusions: .default,
+            frontmostExecutableName: "SomeTool"
+        )
+        XCTAssertFalse(ordinaryNil)
+    }
+
+    func testCitrixViewerIsSkippedByDefault() {
+        let skip = FocusedInputPolicy.shouldSkipAutocorrect(
+            frontmostBundleID: "com.citrix.receiver.icaviewer.mac",
+            focusedBundleID: "com.citrix.receiver.icaviewer.mac",
+            role: "AXWindow",
+            subrole: nil,
+            exclusions: .default
+        )
+        XCTAssertTrue(skip)
+    }
+
     func testEffectiveBundlePrefersFocusedOwner() {
         XCTAssertEqual(
             FocusedInputPolicy.effectiveBundleIdentifier(

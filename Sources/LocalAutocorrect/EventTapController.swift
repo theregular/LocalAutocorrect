@@ -219,10 +219,10 @@ final class EventTapController {
         if !settingsStore.isEnabled { return true }
         if SecureInput.isEnabled { return true }
 
-        let frontmostBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let frontmost = NSWorkspace.shared.frontmostApplication
         let focus = FocusedTextContext.readFocusSnapshot()
         return FocusedInputPolicy.shouldSkipAutocorrect(
-            frontmostBundleID: frontmostBundleID,
+            frontmostBundleID: frontmost?.bundleIdentifier,
             focusedBundleID: focus?.bundleIdentifier,
             role: focus?.role,
             subrole: focus?.subrole,
@@ -230,7 +230,9 @@ final class EventTapController {
             description: focus?.description,
             title: focus?.title,
             domIdentifier: focus?.domIdentifier,
-            domClasses: focus?.domClasses ?? []
+            domClasses: focus?.domClasses ?? [],
+            frontmostExecutableName: frontmost?.exclusionExecutableName,
+            focusedExecutableName: focus?.executableName
         )
     }
 
@@ -262,20 +264,19 @@ final class EventTapController {
 
     private func logRewrite(input: TypingInput, originalWord: String, rewrite: TextRewrite) {
         guard canWriteDebugLog() else { return }
-        let bundleID = currentBundleIdentifier() ?? "unknown"
+        let app = currentAppLogLabel()
         if case .backspace = input {
-            DebugLog.append("undo restored=\"\(rewrite.insert)\" app=\(bundleID)")
+            DebugLog.append("undo restored=\"\(rewrite.insert)\" app=\(app)")
         } else {
             DebugLog.append(
-                "rewrite \"\(originalWord)\" -> \"\(rewrite.insert)\" app=\(bundleID)"
+                "rewrite \"\(originalWord)\" -> \"\(rewrite.insert)\" app=\(app)"
             )
         }
     }
 
     private func logReset(reason: String) {
         guard canWriteDebugLog() else { return }
-        let bundleID = currentBundleIdentifier() ?? "unknown"
-        DebugLog.append("reset reason=\(reason) app=\(bundleID)")
+        DebugLog.append("reset reason=\(reason) app=\(currentAppLogLabel())")
     }
 
     private func canWriteDebugLog() -> Bool {
@@ -283,13 +284,12 @@ final class EventTapController {
         if SecureInput.isEnabled { return false }
         let focus = FocusedTextContext.readFocusSnapshot()
         if focus?.subrole == "AXSecureTextField" { return false }
-        let bundleID = FocusedInputPolicy.effectiveBundleIdentifier(
-            frontmostBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
-            focusedBundleID: focus?.bundleIdentifier
-        )
-        if settingsStore.exclusions.contains(bundleID) { return false }
+        let frontmost = NSWorkspace.shared.frontmostApplication
+        if settingsStore.exclusions.contains(currentAppIdentity(frontmost: frontmost, focus: focus)) {
+            return false
+        }
         if FocusedInputPolicy.shouldSkipAutocorrect(
-            frontmostBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+            frontmostBundleID: frontmost?.bundleIdentifier,
             focusedBundleID: focus?.bundleIdentifier,
             role: focus?.role,
             subrole: focus?.subrole,
@@ -297,18 +297,30 @@ final class EventTapController {
             description: focus?.description,
             title: focus?.title,
             domIdentifier: focus?.domIdentifier,
-            domClasses: focus?.domClasses ?? []
+            domClasses: focus?.domClasses ?? [],
+            frontmostExecutableName: frontmost?.exclusionExecutableName,
+            focusedExecutableName: focus?.executableName
         ) {
             return false
         }
         return true
     }
 
-    private func currentBundleIdentifier() -> String? {
-        FocusedInputPolicy.effectiveBundleIdentifier(
-            frontmostBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
-            focusedBundleID: FocusedTextContext.readFocusSnapshot()?.bundleIdentifier
+    private func currentAppIdentity(
+        frontmost: NSRunningApplication? = NSWorkspace.shared.frontmostApplication,
+        focus: FocusedTextContext.FocusSnapshot? = FocusedTextContext.readFocusSnapshot()
+    ) -> AppIdentity {
+        let bundleID = FocusedInputPolicy.effectiveBundleIdentifier(
+            frontmostBundleID: frontmost?.bundleIdentifier,
+            focusedBundleID: focus?.bundleIdentifier
         )
+        let executableName = focus?.executableName ?? frontmost?.exclusionExecutableName
+        return AppIdentity(bundleIdentifier: bundleID, executableName: executableName)
+    }
+
+    private func currentAppLogLabel() -> String {
+        let identity = currentAppIdentity()
+        return identity.bundleIdentifier ?? identity.executableName ?? "unknown"
     }
 
     /// Read Accessibility after the first typed character, once focus has settled.
